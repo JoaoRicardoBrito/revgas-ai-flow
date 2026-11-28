@@ -86,6 +86,8 @@ export const envSchema = z
     WHATSAPP_TOKEN: z.string().optional(),
     WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
     WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+    /** App Secret do app na Meta: confere a assinatura do webhook. */
+    WHATSAPP_APP_SECRET: z.string().optional(),
   })
   .superRefine(
     (env, ctx) => {
@@ -121,6 +123,7 @@ export const envSchema = z
         'WHATSAPP_TOKEN',
         'WHATSAPP_PHONE_NUMBER_ID',
         'WHATSAPP_VERIFY_TOKEN',
+        'WHATSAPP_APP_SECRET',
       ] as const;
       const filled = whatsappKeys.filter((key) => env[key] !== undefined);
       if (filled.length > 0 && filled.length < whatsappKeys.length) {
@@ -129,7 +132,7 @@ export const envSchema = z
             code: 'custom',
             path: [key],
             message:
-              'o canal WhatsApp exige WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID e WHATSAPP_VERIFY_TOKEN juntos',
+              'o canal WhatsApp exige WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_VERIFY_TOKEN e WHATSAPP_APP_SECRET juntos',
           });
         }
       }

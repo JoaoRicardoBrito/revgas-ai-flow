@@ -9,6 +9,7 @@ import { LlmModule } from './llm/llm.module.js';
 import { MetricsModule } from './metrics/metrics.module.js';
 import { RevgasModule } from './revgas/revgas.module.js';
 import { SimulatorModule } from './simulator/simulator.module.js';
+import { WhatsappModule } from './whatsapp/whatsapp.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { SimulatorModule } from './simulator/simulator.module.js';
     SimulatorModule,
     MetricsModule,
     AttendantModule,
+    WhatsappModule,
   ],
   controllers: [HealthController],
 })
