@@ -83,6 +83,8 @@ export const saleDto = z.object({
   lat: text,
   lon: text,
   observation: text,
+  /** Histórico da venda; o log OPEN marca quando foi criada. */
+  logs: z.array(z.object({ status: text, created_at: text })).nullish(),
   products: z
     .array(
       z.object({

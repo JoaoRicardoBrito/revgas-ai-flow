@@ -328,12 +328,12 @@ describe('o estado real do pedido vem da RevGás', () => {
 
   it('RevGás fora ao conferir o pedido: não age às cegas', async () => {
     const { ctx, sale, fake, saleId } = await sold();
-    fake.failNext(1, 500, { method: 'GET', path: `/sales/${saleId}` });
+    fake.failNext(2, 500, { method: 'GET', path: `/sales/${saleId}` });
 
     const result = await runTurn(sale, said({ intent: 'cancel' }), ctx);
 
     expect(result.step).toBe('sale_created');
-    expect(result.draft).toEqual(sale.draft);
+    expect(result.draft).toEqual({ ...sale.draft, apiFailures: 1 });
     expect(ids(result.replies[0])).toEqual(['human']);
     expect(fake.requests.some((r) => r.path.endsWith('/cancel'))).toBe(false);
   });

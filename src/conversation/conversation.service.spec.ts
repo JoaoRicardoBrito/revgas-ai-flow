@@ -13,6 +13,7 @@ import {
   type DatabaseConnection,
 } from '../database/database.js';
 import { conversations, messages } from '../database/schema.js';
+import { eq } from 'drizzle-orm';
 import type { Extraction } from '../llm/extraction.schema.js';
 import {
   LlmError,
@@ -71,8 +72,12 @@ beforeEach(async () => {
   await connection.db.delete(conversations);
 });
 
-function setup(options: { cpfRequired?: boolean } = {}) {
-  const { fake, revgas, catalog } = fakeRevgas();
+function setup(options: { cpfRequired?: boolean; fakeClock?: Date } = {}) {
+  const fakeClock = options.fakeClock;
+  const { fake, revgas, catalog } = fakeRevgas(
+    {},
+    fakeClock ? { now: () => fakeClock } : {},
+  );
   const llm = new LookupLlm({
     'quero um P13 na rua nova 45, fátima, no pix, sou Ana Teste': {
       productSizeKg: 13,
@@ -106,7 +111,7 @@ function setup(options: { cpfRequired?: boolean } = {}) {
   let seq = 0;
   const send = (
     contact: string,
-    content: Pick<IncomingMessage, 'text' | 'buttonId' | 'location'>,
+    content: Pick<IncomingMessage, 'text' | 'buttonId' | 'location' | 'media'>,
     when: Date,
   ) => {
     const message: IncomingMessage = {
@@ -507,6 +512,196 @@ describe('ConversationService: cancelamento (issue #12)', () => {
     expect(metrics).toMatchObject({
       outcome: 'canceled',
       cancelReason: 'cancelada pela revenda',
+    });
+  });
+});
+
+describe('ConversationService: resiliência (issue #14)', () => {
+  it('turno que falha depois de gravar a mensagem: o reenvio é processado, não descartado', async () => {
+    const { send, service, fake } = setup({ fakeClock: t0 });
+    await send(RECURRING, { text: 'o mesmo de sempre' }, at(0)).result;
+    const spy = vi
+      .spyOn(store, 'saveState')
+      .mockRejectedValueOnce(new Error('banco fora'));
+    const first = send(RECURRING, { buttonId: 'confirm' }, at(5));
+
+    await expect(first.result).rejects.toThrow('banco fora');
+    spy.mockRestore();
+    // A venda chegou a ser criada na RevGás antes de o banco falhar.
+    const salesAfterFailure = fake.sales.length;
+    const retried = await service.handleIncoming({
+      ...first.message,
+      at: at(6),
+    });
+
+    expect(retried.duplicate).toBe(false);
+    // O reenvio não cria a segunda venda: o pedido idêntico é pego.
+    expect(retried.replies[0]?.text).toMatch(
+      /Você já fez um pedido igual agora há pouco/,
+    );
+    expect(fake.sales).toHaveLength(salesAfterFailure);
+
+    const kept = await send(RECURRING, { buttonId: 'duplicate:no' }, at(10))
+      .result;
+    expect(kept.step).toBe('closed');
+    expect(fake.sales).toHaveLength(salesAfterFailure);
+  });
+
+  it('a mensagem do reenvio fica gravada uma vez só e os turnos não contam em dobro', async () => {
+    const { send, service } = setup({ fakeClock: t0 });
+    const offer = await send(RECURRING, { text: 'o mesmo de sempre' }, at(0))
+      .result;
+    vi.spyOn(store, 'saveState').mockRejectedValueOnce(new Error('banco fora'));
+    const first = send(RECURRING, { buttonId: 'confirm' }, at(5));
+    await first.result.catch(() => undefined);
+    vi.restoreAllMocks();
+
+    await service.handleIncoming({ ...first.message, at: at(6) });
+
+    const rows = await connection.db
+      .select()
+      .from(messages)
+      .where(eq(messages.externalId, first.message.externalId));
+    expect(rows).toHaveLength(1);
+    expect((await store.getMetrics(offer.conversationId))?.turns).toBe(2);
+  });
+
+  it('o mesmo ID repetido sem falha continua sendo descartado', async () => {
+    const { send, service, fake } = setup();
+    await send(RECURRING, { text: 'o mesmo de sempre' }, at(0)).result;
+    const first = send(RECURRING, { buttonId: 'confirm' }, at(5));
+    await first.result;
+    const sales = fake.sales.length;
+
+    const again = await service.handleIncoming({ ...first.message, at: at(6) });
+
+    expect(again.duplicate).toBe(true);
+    expect(fake.sales).toHaveLength(sales);
+  });
+
+  it('áudio: não chama o LLM, pede texto ou botões e grava só o marcador', async () => {
+    const { send, llm } = setup();
+    const phone = '5586944441234';
+    await send(phone, { text: 'Ana Teste' }, at(0)).result;
+    const calls = llm.calls;
+
+    const result = await send(phone, { media: 'audio' }, at(10)).result;
+
+    expect(llm.calls).toBe(calls);
+    expect(result.step).toBe('collecting');
+    expect(result.replies[0]?.text).toMatch(/Não consigo ouvir áudios/);
+    expect((await bodies()).includes('[audio]')).toBe(true);
+  });
+
+  it('duas mídias seguidas passam para o atendente', async () => {
+    const { send } = setup();
+    const phone = '5586944441235';
+    await send(phone, { text: 'Ana Teste' }, at(0)).result;
+    await send(phone, { media: 'image' }, at(10)).result;
+
+    const result = await send(phone, { media: 'sticker' }, at(20)).result;
+
+    expect(result.step).toBe('closed');
+    const conversation = await store.getConversation(result.conversationId);
+    expect(conversation?.status).toBe('handed_off');
+  });
+
+  it('imagem com legenda vale pela legenda', async () => {
+    const { send, llm } = setup();
+    const calls = llm.calls;
+
+    const result = await send(
+      '5586944441236',
+      {
+        media: 'image',
+        text: 'quero um P13 na rua nova 45, fátima, no pix',
+      },
+      at(0),
+    ).result;
+
+    expect(llm.calls).toBe(calls + 1);
+    expect(result.replies[0]?.text).not.toMatch(/Não consigo/);
+  });
+
+  it('Groq fora do ar: o pedido segue em botões, sem passar para o atendente', async () => {
+    const { send } = setup();
+    const phone = '5586944441237';
+    await send(phone, { text: 'texto que o LLM não conhece' }, at(0)).result;
+
+    let last;
+    for (let i = 1; i <= 4; i++) {
+      last = await send(phone, { text: `outro texto ${i}` }, at(i * 10)).result;
+      expect(last.step).toBe('collecting');
+    }
+
+    expect(last?.replies[0]?.text).toMatch(/só consigo ler os botões/);
+    const product = await send(
+      phone,
+      { buttonId: `product:${SEED.products.p13}` },
+      at(60),
+    ).result;
+    expect(product.replies[0]?.text).not.toMatch(/só consigo ler os botões/);
+    const metrics = await store.getMetrics(product.conversationId);
+    expect(metrics?.handedOff).toBe(false);
+  });
+
+  it('Groq no limite (429): não chama de novo até o retry-after e o pedido segue em botões', async () => {
+    class RateLimitedLlm implements LlmClient {
+      readonly provider = 'limited';
+      calls = 0;
+
+      completeJson(): Promise<JsonCompletion> {
+        this.calls++;
+        return Promise.reject(
+          new LlmError('rate_limited', '429', { retryAfterMs: 600_000 }),
+        );
+      }
+    }
+    const { revgas, catalog } = fakeRevgas();
+    const llm = new RateLimitedLlm();
+    const service = new ConversationService(
+      store,
+      new MessageExtractor(llm, { now: () => 0 }),
+      revgas,
+      catalog,
+      { ttlMs: TTL_MS, clock: () => 0 },
+    );
+    const phone = '5586944441238';
+    const reply = (text: string, seconds: number) =>
+      service.handleIncoming({
+        channel: 'whatsapp',
+        contact: phone,
+        externalId: `rl.${seconds}`,
+        at: at(seconds),
+        text,
+      });
+
+    await reply('oi', 0);
+    const second = await reply('quero gás', 10);
+    const third = await reply('manda logo', 20);
+
+    expect(llm.calls).toBe(1);
+    expect(second.replies[0]?.text).toMatch(/só consigo ler os botões/);
+    expect(third.step).toBe('collecting');
+  });
+
+  it('RevGás fora duas vezes seguidas: atendente, com o motivo nas métricas', async () => {
+    const { send, fake } = setup();
+    const offer = await send(RECURRING, { text: 'o mesmo de sempre' }, at(0))
+      .result;
+    fake.failNext(2, 500, { method: 'GET', path: '/products' });
+    const first = await send(RECURRING, { buttonId: 'change' }, at(10)).result;
+    expect(first.step).toBe('confirming');
+    expect(first.replies[0]?.text).toMatch(/Seu pedido está guardado/);
+    fake.failNext(2, 500, { method: 'GET', path: '/products' });
+
+    const second = await send(RECURRING, { buttonId: 'change' }, at(20)).result;
+
+    expect(second.step).toBe('closed');
+    const metrics = await store.getMetrics(offer.conversationId);
+    expect(metrics).toMatchObject({
+      handedOff: true,
+      handoffReason: 'RevGás indisponível',
     });
   });
 });

@@ -44,6 +44,11 @@ export interface ConversationSettings {
   pixDemo?: boolean;
   /** Área de entrega (COVERAGE_*). */
   coverage?: Coverage;
+  /**
+   * Janela para tratar pedido igual como possível duplicado, em minutos.
+   * Padrão 10; 0 desliga (DUPLICATE_ORDER_WINDOW_MINUTES).
+   */
+  duplicateWindowMinutes?: number;
   /** Horário do atendimento humano. Sem ele, sempre aberto. */
   businessHours?: BusinessHours;
 }

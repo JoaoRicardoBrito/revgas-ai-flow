@@ -72,7 +72,7 @@ describe('Catalog: cache', () => {
 
   it('falha ao carregar não fica no cache', async () => {
     const { fake, catalog } = setup();
-    fake.failNext(1, 500, { path: '/products' });
+    fake.failNext(2, 500, { path: '/products' });
 
     await expect(catalog.offer()).rejects.toThrow();
     await expect(catalog.offer()).resolves.toMatchObject({

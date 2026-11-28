@@ -115,6 +115,8 @@ export interface Sale {
   delivererId: number | null;
   /** Preenchido quando a venda foi entregue. */
   deliveredAt: string | null;
+  /** Quando a venda foi criada (log OPEN). Sem log, `null`. */
+  createdAt: string | null;
   address: Address | null;
   items: SaleItem[];
   payments: SalePayment[];

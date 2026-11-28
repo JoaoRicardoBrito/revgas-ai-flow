@@ -16,6 +16,7 @@ import {
   emptyDraft,
   STEPS,
   type Draft,
+  type MediaKind,
   type Reply,
   type SessionState,
   type Signal,
@@ -27,6 +28,7 @@ import {
   runTurn,
   signalFromButton,
   signalFromExtraction,
+  signalFromMedia,
 } from './state-machine.js';
 
 export interface IncomingMessage {
@@ -39,6 +41,11 @@ export interface IncomingMessage {
   text?: string;
   /** ID do botão tocado, quando a mensagem é um toque. */
   buttonId?: string;
+  /**
+   * Tipo de mídia que o bot não lê (áudio, imagem...). Com legenda em
+   * `text`, vale a legenda.
+   */
+  media?: MediaKind;
   /**
    * Localização do WhatsApp. `address` vem quando o cliente compartilha um
    * local com endereço escrito (issue #11).
@@ -65,6 +72,8 @@ export interface ConversationServiceOptions {
   pixDemo?: boolean;
   /** Área de entrega da revenda. */
   coverage?: Coverage;
+  /** Janela do pedido idêntico, em minutos. Padrão 10; 0 desliga. */
+  duplicateWindowMinutes?: number;
   /** Relógio em ms para medir o turno. Trocável só em teste. */
   clock?: () => number;
   /** Horário do atendimento humano. */
@@ -176,6 +185,28 @@ export class ConversationService {
       };
     }
 
+    try {
+      return await this.runRecordedTurn(conversation, message, clock, started);
+    } catch (error) {
+      // A mensagem foi gravada, mas o turno falhou: solta o registro, para
+      // o reenvio do canal ser processado em vez de descartado como
+      // duplicado (issue #14). Se a venda chegou a ser criada, o pedido
+      // idêntico no reenvio é pego na confirmação.
+      await this.store
+        .forgetInbound(recorded.messageId, conversation.id)
+        .catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /** O turno em si, depois de a mensagem já estar gravada. */
+  private async runRecordedTurn(
+    conversation: Conversation,
+    message: IncomingMessage,
+    clock: () => number,
+    started: number,
+  ): Promise<HandleResult> {
+    const { contact, at } = message;
     const state = loadState(conversation);
     const text = message.text ?? '';
     let signal: Signal;
@@ -183,6 +214,9 @@ export class ConversationService {
       signal = signalFromButton(message.buttonId);
     } else if (message.location) {
       signal = await this.locationSignal(conversation.id, message.location);
+    } else if (message.media && !text.trim()) {
+      // Áudio, imagem etc. sem texto: o bot não lê (issue #14).
+      signal = signalFromMedia(message.media);
     } else if (state.draft.expecting === 'cpf' && findCpf(text)) {
       // Resposta ao pedido de CPF: o código lê, o texto não vai ao LLM.
       signal = { ...signalFromButton(''), intent: 'order', button: null, text };
@@ -207,6 +241,7 @@ export class ConversationService {
           pixDemo: this.options.pixDemo ?? false,
           coverage: this.options.coverage,
           businessHours: this.options.businessHours,
+          duplicateWindowMinutes: this.options.duplicateWindowMinutes,
         },
       }),
     );
@@ -317,6 +352,7 @@ export function loadState(conversation: Conversation): SessionState {
 function bodyOf(message: IncomingMessage): string {
   // Coordenadas ficam só no rascunho, não no texto da mensagem.
   if (message.location) return '[localização]';
+  if (message.media && !message.text?.trim()) return `[${message.media}]`;
   if (message.text !== undefined) {
     return replaceCpfs(message.text, (cpf) => maskCpf(cpf));
   }

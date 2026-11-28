@@ -236,3 +236,90 @@ describe('normalizePhone', () => {
     expect(normalizePhone(input)).toBeNull();
   });
 });
+
+describe('HttpRevgasClient: nova tentativa só para consulta', () => {
+  it('GET que falha uma vez com 500 se recupera sozinho', async () => {
+    const { fake, client } = setup();
+    fake.failNext(1, 500, { method: 'GET', path: '/products' });
+
+    await expect(client.listProducts()).resolves.not.toHaveLength(0);
+
+    expect(fake.requests.filter((r) => r.path === '/products')).toHaveLength(2);
+  });
+
+  it('GET que falha duas vezes vira erro server, depois de uma só repetição', async () => {
+    const { fake, client } = setup();
+    fake.failNext(5, 500, { method: 'GET', path: '/products' });
+
+    await expect(client.listProducts()).rejects.toMatchObject({
+      code: 'server',
+    });
+
+    expect(fake.requests.filter((r) => r.path === '/products')).toHaveLength(2);
+  });
+
+  it('falha de rede em consulta também é repetida', async () => {
+    const real = new FakeRevgasApi();
+    let calls = 0;
+    const flaky: typeof fetch = (input, init) => {
+      calls++;
+      if (calls === 1) return Promise.reject(new TypeError('fetch failed'));
+      return real.fetch(input, init);
+    };
+    const { client } = setup({}, { fetch: flaky });
+
+    await expect(client.listPaymentTypes()).resolves.not.toHaveLength(0);
+
+    expect(calls).toBe(2);
+  });
+
+  it('timeout não é repetido: o cliente já esperou o bastante', async () => {
+    const { fake, client } = setup({ latencyMs: 200 }, { timeoutMs: 20 });
+
+    await expect(client.listProducts()).rejects.toMatchObject({
+      code: 'timeout',
+    });
+
+    expect(fake.requests.filter((r) => r.path === '/products')).toHaveLength(1);
+  });
+
+  it('erro de quem pediu (404) não é repetido', async () => {
+    const { fake, client } = setup();
+
+    await expect(client.getCustomer(999_999)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+
+    expect(
+      fake.requests.filter((r) => r.path === '/customers/999999'),
+    ).toHaveLength(1);
+  });
+
+  it('PUT que falha com 500 não é repetido', async () => {
+    const { fake, client } = setup();
+    const created = await client.createSale(sale);
+    fake.failNext(1, 500, { method: 'PUT', path: `/sales/${created.id}` });
+
+    await expect(
+      client.updateSale(created.id, {
+        ...sale,
+        items: [{ productId: SEED.products.p13, quantity: 2, unitValue: 120 }],
+      }),
+    ).rejects.toMatchObject({ code: 'server' });
+
+    expect(
+      fake.requests.filter(
+        (r) => r.method === 'PUT' && r.path === `/sales/${created.id}`,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('a venda criada traz a hora de criação do log OPEN', async () => {
+    const now = new Date('2026-11-27T12:00:00Z');
+    const { client } = setup({ now: () => now }, { now: () => now });
+
+    const created = await client.createSale(sale);
+
+    expect(created.createdAt).toBe(now.toISOString());
+  });
+});

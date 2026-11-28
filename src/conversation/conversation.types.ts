@@ -86,6 +86,18 @@ export const draftSchema = z.object({
   /** Venda criada a partir do último pedido ("o mesmo de sempre"). */
   fromLastOrder: z.boolean().default(false),
   saleId: z.number().nullable().default(null),
+  /** Falhas seguidas da RevGás; na segunda, atendente (issue #14). */
+  apiFailures: z.number().int().nonnegative().default(0),
+  /**
+   * Pedido idêntico a um feito há pouco (issue #14): esperando o cliente
+   * dizer se quer outro igual.
+   */
+  pendingDuplicate: z
+    .object({ saleId: z.number(), minutesAgo: z.number() })
+    .nullable()
+    .default(null),
+  /** O cliente já confirmou que quer outro pedido igual. */
+  duplicateConfirmed: z.boolean().default(false),
   /** Pediu para cancelar a venda: esperando o motivo (issue #12). */
   pendingCancel: z.boolean().default(false),
   /** Venda criada com endereço novo: perguntamos se salva no cadastro. */
@@ -120,6 +132,17 @@ export type Draft = z.infer<typeof draftSchema>;
 
 export const emptyDraft = (): Draft => draftSchema.parse({});
 
+/** Tipos de mensagem que o bot não lê (issue #14). */
+export const MEDIA_KINDS = [
+  'audio',
+  'image',
+  'video',
+  'document',
+  'sticker',
+  'other',
+] as const;
+export type MediaKind = (typeof MEDIA_KINDS)[number];
+
 export interface Button {
   /** Volta como `buttonId` quando o cliente toca. */
   id: string;
@@ -148,6 +171,8 @@ export interface Signal {
   button: string | null;
   /** O LLM falhou: o handler deve oferecer botões. */
   llmUnavailable: boolean;
+  /** Áudio, imagem etc. sem texto: o bot pede texto ou botões. */
+  media?: MediaKind | null;
   /** Localização do WhatsApp, quando a mensagem é um ponto no mapa. */
   location: { latitude: number; longitude: number } | null;
   /**

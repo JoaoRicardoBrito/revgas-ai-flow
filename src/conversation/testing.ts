@@ -5,6 +5,7 @@ import {
   FAKE_BASE_URL,
   FAKE_ESTABLISHMENT_ID,
   FakeRevgasApi,
+  type FakeRevgasApiOptions,
 } from '../revgas/fake/fake-revgas-api.js';
 import { HttpRevgasClient } from '../revgas/http/http-revgas-client.js';
 import { Catalog, DEMO_PRICES_BY_KG, type CatalogOptions } from './catalog.js';
@@ -12,14 +13,18 @@ import type { Signal } from './conversation.types.js';
 import { signalFromButton } from './state-machine.js';
 
 /** Fake da RevGás com client e catálogo (sem cache, preços de demonstração). */
-export function fakeRevgas(catalogOptions: Partial<CatalogOptions> = {}) {
-  const fake = new FakeRevgasApi();
+export function fakeRevgas(
+  catalogOptions: Partial<CatalogOptions> = {},
+  fakeOptions: FakeRevgasApiOptions = {},
+) {
+  const fake = new FakeRevgasApi(fakeOptions);
   const revgas = new HttpRevgasClient({
     baseUrl: FAKE_BASE_URL,
     apiKey: FAKE_API_KEY,
     establishmentId: FAKE_ESTABLISHMENT_ID,
     fetch: fake.fetch,
     minIntervalMs: 0,
+    readRetryDelayMs: 0,
   });
   const catalog = new Catalog(revgas, {
     prices: DEMO_PRICES_BY_KG,
@@ -59,7 +64,11 @@ export function said(
 /** Toque em botão, com o mesmo mapeamento da produção. */
 export const tapped = (button: string): Signal => signalFromButton(button);
 
-export const NOT_UNDERSTOOD: Signal = {
+/**
+ * O LLM caiu ou bateu no limite: o texto não virou dados e o cliente não
+ * tem culpa. Não é "não entendi" (para isso, use `said({})`).
+ */
+export const LLM_DOWN: Signal = {
   intent: 'unknown',
   extraction: null,
   button: null,

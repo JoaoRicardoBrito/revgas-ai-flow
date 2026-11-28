@@ -15,6 +15,11 @@ import {
   total,
 } from '../draft.js';
 import {
+  askDuplicate,
+  findDuplicateOrder,
+  keepExistingOrder,
+} from './duplicate-order.js';
+import {
   advance,
   canceledBeforeSale,
   handoff,
@@ -28,7 +33,28 @@ import {
 } from './handler.js';
 
 /** Resumo na tela: "sim" cria a venda; o resto ajusta ou cancela. */
-export const confirmingHandler: StepHandler = async (state, signal, ctx) => {
+export const confirmingHandler: StepHandler = async (incoming, signal, ctx) => {
+  let state = incoming;
+
+  // Resposta à pergunta "já existe um pedido igual, quer outro?" (issue #14).
+  const pending = state.draft.pendingDuplicate;
+  if (pending) {
+    const no = signal.button === 'duplicate:no' || signal.intent === 'deny';
+    const yes =
+      signal.button === 'duplicate:yes' || signal.intent === 'confirm';
+    if (no) return keepExistingOrder(state.draft, pending);
+    if (yes) {
+      return createSale(
+        { ...state.draft, pendingDuplicate: null, duplicateConfirmed: true },
+        ctx,
+        await loadOffer(ctx),
+      );
+    }
+    // Outra coisa (mudou o pedido, cancelou): a pergunta cai e a checagem
+    // roda de novo no próximo "Confirmar".
+    state = { ...state, draft: { ...state.draft, pendingDuplicate: null } };
+  }
+
   if (signal.intent === 'cancel')
     return canceledBeforeSale(state.draft, 'confirming');
 
@@ -75,6 +101,10 @@ export const confirmingHandler: StepHandler = async (state, signal, ctx) => {
   }
 
   if (signal.intent === 'confirm' || signal.intent === 'repeat_last') {
+    if (!state.draft.duplicateConfirmed) {
+      const duplicate = await findDuplicateOrder(state.draft, ctx);
+      if (duplicate) return askDuplicate(state.draft, duplicate);
+    }
     return createSale(state.draft, ctx, offer);
   }
   return misunderstood(state, summary(state.draft, offer.paymentTypes));

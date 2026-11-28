@@ -4,7 +4,7 @@ import { SEED } from '../revgas/fake/seed.js';
 import { emptyDraft, type SessionState } from './conversation.types.js';
 import { buttonLabel, BUTTON_LABEL_MAX, distinctAddresses } from './draft.js';
 import { runTurn } from './state-machine.js';
-import { fakeRevgas, NOT_UNDERSTOOD, said, tapped } from './testing.js';
+import { fakeRevgas, LLM_DOWN, said, tapped } from './testing.js';
 
 const RECURRING = SEED.recurringCustomer.phone;
 const start: SessionState = { step: 'identifying', draft: emptyDraft() };
@@ -62,7 +62,7 @@ describe('cliente recorrente', () => {
   it('oferece o último pedido mesmo quando o LLM não entende o "oi"', async () => {
     const { ctx } = setup();
 
-    const result = await runTurn(start, NOT_UNDERSTOOD, ctx);
+    const result = await runTurn(start, LLM_DOWN, ctx);
 
     expect(result.step).toBe('confirming');
     expect(result.replies[0]?.text).toMatch(/Mesmo pedido de sempre\?/);
