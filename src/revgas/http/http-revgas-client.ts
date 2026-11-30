@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { RevgasClient } from '../revgas-client.js';
 import { RevgasError, type RevgasErrorCode } from '../revgas.errors.js';
 import type {
@@ -15,6 +15,7 @@ import { isPaymentTypeCode } from '../revgas.types.js';
 import {
   cancelMotiveDto,
   customerDto,
+  establishmentDto,
   errorBody,
   pageOf,
   paymentTypeDto,
@@ -48,6 +49,12 @@ export interface HttpRevgasClientOptions {
 }
 
 type Method = 'GET' | 'POST' | 'PUT';
+/** Resposta sem corpo (204) ou com um corpo que não usamos. */
+const emptyBody = z.unknown();
+interface Place {
+  city: string | undefined;
+  state: string | undefined;
+}
 type Query = Record<string, string | number | boolean | undefined>;
 
 const PAGE_SIZE_MAX = 100;
@@ -70,6 +77,8 @@ export class HttpRevgasClient implements RevgasClient {
   private readonly sleep: (ms: number) => Promise<void>;
   private queue: Promise<unknown> = Promise.resolve();
   private lastRequestAt = 0;
+  /** Cidade e estado da revenda, buscados uma vez. */
+  private place: Promise<Place> | null = null;
 
   constructor(private readonly options: HttpRevgasClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
@@ -112,7 +121,9 @@ export class HttpRevgasClient implements RevgasClient {
       type: 'PHYSICAL',
       phones: [phone],
       ...(input.cpf ? { cpf: input.cpf.replace(/\D/g, '') } : {}),
-      ...(input.address ? addressToCustomerFields(input.address) : {}),
+      ...(input.address
+        ? addressToCustomerFields(await this.withPlace(input.address))
+        : {}),
     };
     return toCustomer(
       await this.request('POST', '/customers', customerDto, { body }),
@@ -135,7 +146,10 @@ export class HttpRevgasClient implements RevgasClient {
       tag_description: _tagDescription,
       ...editable
     } = current;
-    const body = { ...editable, ...addressToCustomerFields(address) };
+    const body = {
+      ...editable,
+      ...addressToCustomerFields(await this.withPlace(address)),
+    };
     return toCustomer(
       await this.request('PUT', `/customers/${id}`, customerDto, { body }),
     );
@@ -201,28 +215,66 @@ export class HttpRevgasClient implements RevgasClient {
   }
 
   async createSale(input: NewSale): Promise<Sale> {
+    const body = this.saleBody({
+      ...input,
+      address: await this.withPlace(input.address),
+    });
     // Sem nova tentativa automática: repetir um POST pode duplicar a venda.
-    return toSale(
-      await this.request('POST', '/sales', saleDto, {
-        body: this.saleBody(input),
-      }),
-    );
+    return toSale(await this.request('POST', '/sales', saleDto, { body }));
   }
 
   async updateSale(id: number, input: NewSale): Promise<Sale> {
-    return toSale(
-      await this.request('PUT', `/sales/${id}`, saleDto, {
-        body: this.saleBody(input),
-      }),
+    const body = this.saleBody({
+      ...input,
+      address: await this.withPlace(input.address),
+    });
+    return toSale(await this.request('PUT', `/sales/${id}`, saleDto, { body }));
+  }
+
+  /**
+   * A API real exige cidade e estado no cadastro do cliente (422 sem eles),
+   * e o cliente do WhatsApp só diz rua, número e bairro. Completa com a
+   * cidade e o estado da revenda, que entrega na própria cidade.
+   */
+  private async withPlace(address: Address): Promise<Address> {
+    if (address.city && address.state) return address;
+    const place = await this.establishmentPlace();
+    return {
+      ...address,
+      city: address.city ?? place.city,
+      state: address.state ?? place.state,
+    };
+  }
+
+  private establishmentPlace(): Promise<Place> {
+    this.place ??= this.request(
+      'GET',
+      '/establishments',
+      pageOf(establishmentDto),
+    ).then(
+      (page) => {
+        const own = page.data.find(
+          (e) => e.id === this.options.establishmentId,
+        );
+        return {
+          city: orUndefined(own?.city),
+          state: orUndefined(own?.state_federation),
+        };
+      },
+      (error: unknown) => {
+        this.place = null; // Falhou: tenta de novo na próxima vez.
+        throw error;
+      },
     );
+    return this.place;
   }
 
   async cancelSale(id: number, motiveId: number): Promise<Sale> {
-    return toSale(
-      await this.request('PUT', `/sales/${id}/cancel`, saleDto, {
-        body: { motive_cancel_sale_id: motiveId },
-      }),
-    );
+    // A API real responde 204 sem corpo; a venda cancelada vem da consulta.
+    await this.request('PUT', `/sales/${id}/cancel`, emptyBody, {
+      body: { motive_cancel_sale_id: motiveId },
+    });
+    return this.getSale(id);
   }
 
   async listCancelMotives(): Promise<CancelMotive[]> {

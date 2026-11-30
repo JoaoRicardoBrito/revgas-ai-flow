@@ -169,7 +169,7 @@ describe('HttpRevgasClient: cenários simulados no fake', () => {
 
   it('falha 500 vira server e o POST de venda não é repetido', async () => {
     const { fake, client } = setup();
-    fake.failNext(1, 500);
+    fake.failNext(1, 500, { method: 'POST', path: '/sales' });
 
     await expect(client.createSale(sale)).rejects.toMatchObject({
       code: 'server',
@@ -354,5 +354,76 @@ describe('HttpRevgasClient: como a API real se comporta (2026-11-29)', () => {
     await expect(
       client.findLastSale(SEED.customerWithoutSales.id),
     ).resolves.toBeNull();
+  });
+});
+
+describe('HttpRevgasClient: cidade e estado (API real, 2026-11-30)', () => {
+  const address = { street: 'Rua Nova', number: '45', neighborhood: 'Fátima' };
+
+  it('o fake recusa cadastro sem cidade e estado, como a API real', async () => {
+    const { fake } = setup();
+    const response = await fake.fetch(`${FAKE_BASE_URL}/customers`, {
+      method: 'POST',
+      headers: { Authorization: FAKE_API_KEY },
+      body: JSON.stringify({
+        name: 'Ana',
+        phones: ['86999990555'],
+        location: 'Rua Nova',
+        number: '45',
+        neighborhood: 'Fátima',
+      }),
+    });
+    expect(response.status).toBe(422);
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      data: expect.arrayContaining([
+        expect.objectContaining({ field: 'city' }),
+        expect.objectContaining({ field: 'stateFederation' }),
+      ]),
+    });
+  });
+
+  it('cliente novo recebe a cidade e o estado da revenda', async () => {
+    const { client } = setup();
+    const created = await client.createCustomer({
+      name: 'Ana Exemplo',
+      phone: '5586999990555',
+      address,
+    });
+    expect(created.address).toMatchObject({
+      street: 'Rua Nova',
+      city: 'Teresina',
+      state: 'Piauí',
+    });
+  });
+
+  it('a venda também leva a cidade e o estado', async () => {
+    const { fake, client } = setup();
+    await client.createSale({ ...sale, address });
+    const post = fake.requests.find(
+      (r) => r.method === 'POST' && r.path === '/sales',
+    );
+    expect(post?.body).toMatchObject({
+      city: 'Teresina',
+      state_federation: 'Piauí',
+    });
+  });
+
+  it('busca a revenda uma vez só', async () => {
+    const { fake, client } = setup();
+    await client.createSale({ ...sale, address });
+    await client.createSale({ ...sale, address });
+    expect(
+      fake.requests.filter((r) => r.path === '/establishments'),
+    ).toHaveLength(1);
+  });
+
+  it('cidade e estado já informados não são trocados', async () => {
+    const { fake, client } = setup();
+    await client.createSale({
+      ...sale,
+      address: { ...address, city: 'Timon', state: 'Maranhão' },
+    });
+    expect(fake.requests.some((r) => r.path === '/establishments')).toBe(false);
   });
 });

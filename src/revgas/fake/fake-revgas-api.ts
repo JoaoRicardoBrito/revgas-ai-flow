@@ -302,6 +302,11 @@ export class FakeRevgasApi {
       },
       {
         method: 'GET',
+        pattern: /^\/establishments$/,
+        handle: (c) => paginate([FAKE_ESTABLISHMENT], c.query),
+      },
+      {
+        method: 'GET',
         pattern: new RegExp(`^/customers/${id}$`),
         handle: (c) => this.getCustomer(c),
       },
@@ -596,7 +601,8 @@ export class FakeRevgasApi {
     for (const item of sale.products) {
       this.product(item.product_id).stock_quantity += item.quantity;
     }
-    return json(200, saleView(sale));
+    // Como a API real (2026-11-30): 204, sem corpo.
+    return new Response(null, { status: 204 });
   }
 
   // ---- Apoio --------------------------------------------------------------
@@ -797,10 +803,33 @@ function saleView(s: FakeSale) {
   return rest;
 }
 
+/**
+ * A revenda que a chave enxerga. Como na API real (2026-11-30), estado por
+ * extenso.
+ */
+const FAKE_ESTABLISHMENT = {
+  id: FAKE_ESTABLISHMENT_ID,
+  name: 'Revenda Demonstração',
+  city: 'Teresina',
+  state_federation: 'Piauí',
+  status: 'T',
+};
+
 function validateCustomer(body: Record<string, unknown>): FieldError[] {
   const errors: FieldError[] = [];
   if (!str(body.name))
     errors.push({ field: 'name', message: 'name is required' });
+  // Visto na API real (2026-11-30): sem rua, bairro, cidade e estado, 422.
+  // A documentação não marca nenhum campo como obrigatório.
+  const required: [string, string, string][] = [
+    ['location', 'locationModel', 'A localização é obrigatória.'],
+    ['neighborhood', 'neighborhoodModel', 'O bairro é obrigatório.'],
+    ['city', 'city', 'A cidade é obrigatória.'],
+    ['state_federation', 'stateFederation', 'O estado é obrigatório.'],
+  ];
+  for (const [key, field, message] of required) {
+    if (!str(body[key])) errors.push({ field, message });
+  }
   const phones = Array.isArray(body.phones) ? body.phones : [];
   phones.forEach((p, i) => {
     if (typeof p !== 'string' || !PHONE_PATTERN.test(p)) {

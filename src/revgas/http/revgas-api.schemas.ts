@@ -65,6 +65,13 @@ export const paymentTypeDto = z.object({
   status: text,
 });
 
+/** Só o que usamos da revenda: a cidade e o estado do endereço. */
+export const establishmentDto = z.object({
+  id: z.number(),
+  city: text,
+  state_federation: text,
+});
+
 export const cancelMotiveDto = z.object({
   id: z.number(),
   description: text,

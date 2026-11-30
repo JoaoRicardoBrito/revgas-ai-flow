@@ -43,7 +43,7 @@ Existem e ainda não usamos: `PUT /sales/{id}/warning` (Avisar), `/confirm`, `/i
 - **Pix:** `PIX` é só uma forma de pagamento registrada na venda. Não há geração de cobrança nem conciliação (pergunta 4).
 - **Status da venda:** `OPEN`, `ACTIVE`, `WARNING`, `CONFIRM`, `CHECK`, `CANCEL`, sem a máquina de estados documentada. O filtro de listagem usa `WARN`, mas a resposta usa `WARNING` (inconsistência da documentação).
 - **Cancelamento:** o estabelecimento tem `allow_cancel_sale` ("permitir cancelamento de vendas fora do prazo"), o que indica um prazo que não está documentado.
-- **Campos obrigatórios:** a especificação não marca nenhum. O fake supõe `name` no cliente e `products` na venda.
+- **Campos obrigatórios:** a especificação não marca nenhum. A API real exige rua, bairro, cidade e estado no cliente (ver abaixo); o fake também. Na venda, o fake supõe `products`.
 
 ## Visto na API real (2026-11-29, só leitura)
 
@@ -58,6 +58,10 @@ Diferenças entre a documentação e o que a produção responde. O fake reprodu
 | Na venda, `lat`/`lon` são número e o pagamento usa `payment_type` (a documentação diz texto e `type`) | Aceita número ou texto; lê `payment_type` |
 | O catálogo mistura gás, vasilhame, água e acessórios (ex.: `GLP 13KG` e `VASILHAME 13KG`) | Só produto que começa com `GLP` recebe preço; o resto não é oferecido |
 | `GET /establishments` lista as revendas da chave, com `status` (`T` e `A`) | 2580 é a revenda de teste (confirmado em 2026-11-30). Só nela o simulador usa a API real |
+| `POST /customers` sem rua, bairro, cidade ou estado: **422** (`locationModel`, `neighborhoodModel`, `city`, `stateFederation`...) | Cidade e estado vêm da própria revenda (`GET /establishments`, uma vez por processo) quando o endereço não traz |
+| O estado é gravado por extenso (`Piauí`), não como sigla | Usamos o valor que a revenda tem no cadastro dela |
+| `POST /customers` com nome e endereço iguais a um cadastro existente: **422** (`personNameAddressNull`) | Ainda não tratado: vira falha da RevGás e, na segunda, atendente |
+| `PUT /sales/{id}/cancel` responde **204 sem corpo** | Depois do cancelamento, `GET /sales/{id}` traz a venda |
 
 ## O que o fake supõe
 
