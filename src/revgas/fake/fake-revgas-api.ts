@@ -76,8 +76,9 @@ export interface FakeSale {
   landmark: string | null;
   city: string | null;
   state_federation: string | null;
-  lat: string | null;
-  lon: string | null;
+  /** A API real manda número aqui (no cliente, `latitude` é texto). */
+  lat: number | null;
+  lon: number | null;
   observation: string | null;
   products: {
     id: number;
@@ -87,9 +88,10 @@ export interface FakeSale {
     value: number;
     discount: number;
   }[];
+  /** Como a API real: `payment_type`, não o `type` da documentação. */
   payments: {
     id: number;
-    type: FakePaymentType['payment_type'];
+    payment_type: FakePaymentType['payment_type'];
     value: number;
   }[];
   logs: {
@@ -688,7 +690,7 @@ export class FakeRevgasApi {
       }
       payments.push({
         id: this.newId(),
-        type,
+        payment_type: type,
         value: Number(p.value),
       });
     });
@@ -847,9 +849,14 @@ function saleAddress(body: Record<string, unknown>) {
     landmark: str(body.landmark),
     city: str(body.city),
     state_federation: str(body.state_federation),
-    lat: str(body.lat),
-    lon: str(body.lon),
+    lat: num(body.lat),
+    lon: num(body.lon),
   };
+}
+
+function num(value: unknown): number | null {
+  const n = typeof value === 'string' ? Number(value) : value;
+  return typeof n === 'number' && Number.isFinite(n) && value !== '' ? n : null;
 }
 
 function str(value: unknown): string | null {

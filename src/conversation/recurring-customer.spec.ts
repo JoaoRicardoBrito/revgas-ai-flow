@@ -55,7 +55,7 @@ describe('cliente recorrente', () => {
       location: 'Rua das Flores',
       number: '123',
       total: 120,
-      payments: [expect.objectContaining({ type: 'PIX', value: 120 })],
+      payments: [expect.objectContaining({ payment_type: 'PIX', value: 120 })],
     });
   });
 
@@ -244,5 +244,38 @@ describe('apoio', () => {
     expect(buttonLabel('1. Avenida Frei Serafim, 900').endsWith('…')).toBe(
       true,
     );
+  });
+});
+
+const noOrders = () => setup(SEED.customerWithoutSales.phone);
+
+describe('"o mesmo de sempre" sem pedido anterior', () => {
+  it('no primeiro contato: explica e pergunta o botijão, sem atendente', async () => {
+    const { ctx } = noOrders();
+
+    const result = await runTurn(start, said({ intent: 'repeat_last' }), ctx);
+
+    expect(result.step).toBe('collecting');
+    expect(result.events.map((e) => e.type)).not.toContain('handoff');
+    const [reply] = result.replies;
+    expect(reply?.text).toMatch(/Não achei pedido anterior neste número/);
+    expect(reply?.buttons?.some((b) => b.id.startsWith('product:'))).toBe(true);
+  });
+
+  it('no meio da coleta, depois de um "não entendi": continua, sem atendente', async () => {
+    const { ctx } = noOrders();
+    const first = await runTurn(start, said({ intent: 'greeting' }), ctx);
+    const confused = await runTurn(first, said({ intent: 'other' }), ctx);
+    expect(confused.draft.misunderstandings).toBe(1);
+
+    const result = await runTurn(
+      confused,
+      said({ intent: 'repeat_last' }),
+      ctx,
+    );
+
+    expect(result.step).toBe('collecting');
+    expect(result.events.map((e) => e.type)).not.toContain('handoff');
+    expect(result.replies[0]?.text).toMatch(/Não achei pedido anterior/);
   });
 });

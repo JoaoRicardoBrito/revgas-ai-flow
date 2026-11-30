@@ -85,8 +85,9 @@ export const saleDto = z.object({
   landmark: text,
   city: text,
   state_federation: text,
-  lat: text,
-  lon: text,
+  // A API real manda número; a documentação diz texto.
+  lat: z.union([z.number(), z.string()]).nullish(),
+  lon: z.union([z.number(), z.string()]).nullish(),
   observation: text,
   /** Histórico da venda; o log OPEN marca quando foi criada. */
   logs: z.array(z.object({ status: text, created_at: text })).nullish(),
@@ -102,7 +103,8 @@ export const saleDto = z.object({
     .nullish(),
   payments: z
     // Texto livre, como em `paymentTypeDto`: o client descarta o desconhecido.
-    .array(z.object({ type: z.string(), value: money }))
+    // Na API real o campo é `payment_type` (a documentação diz `type`).
+    .array(z.object({ payment_type: z.string(), value: money }))
     .nullish(),
 });
 export type SaleDto = z.infer<typeof saleDto>;

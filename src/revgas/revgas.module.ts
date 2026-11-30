@@ -43,6 +43,11 @@ import { REVGAS_CLIENT, type RevgasClient } from './revgas-client.js';
           );
         }
         logger.warn('RevGás em modo real: chamadas vão para a API de produção');
+        if (config.get('SIMULATOR_REAL_API', { infer: true })) {
+          logger.warn(
+            `Simulador ligado à API real, revenda de teste ${config.get('REVGAS_ESTABLISHMENT_ID', { infer: true })}: vendas confirmadas viram pedidos lá`,
+          );
+        }
         return timedRevgas(
           new HttpRevgasClient({
             baseUrl: config.get('REVGAS_API_BASE_URL', { infer: true }),

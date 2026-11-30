@@ -4,6 +4,7 @@ import { applySignal, distinctAddresses, paymentOptions } from '../draft.js';
 import {
   advance,
   loadOffer,
+  noLastOrderNotice,
   outsideCoverage,
   type StepHandler,
 } from './handler.js';
@@ -63,6 +64,10 @@ export const identifyingHandler: StepHandler = async (state, signal, ctx) => {
   const notices: string[] = customer ? [] : ['Oi! Vou anotar seu pedido.'];
   const [last] = recent;
   const [lastItem] = last?.items ?? [];
+  draft = { ...draft, hadLastOrder: Boolean(last && lastItem) };
+  if (signal.intent === 'repeat_last' && !(last && lastItem)) {
+    notices.push(noLastOrderNotice(draft));
+  }
   if (last && lastItem) {
     const product = sellable(offer.catalog).find(
       (p) => p.id === lastItem.productId,

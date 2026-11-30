@@ -115,7 +115,8 @@ describe('endereço por texto, salvo ou localização', () => {
       longitude: '-42.8',
     });
     expect(summary.draft.pendingLocation).toBeNull();
-    expect(fake.sales.at(-1)).toMatchObject({ lat: '-5.09', lon: '-42.8' });
+    // Na venda, a API guarda as coordenadas como número.
+    expect(fake.sales.at(-1)).toMatchObject({ lat: -5.09, lon: -42.8 });
   });
 
   it('localização com endereço escrito resolve de uma vez', async () => {

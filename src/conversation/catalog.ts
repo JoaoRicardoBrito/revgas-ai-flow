@@ -34,9 +34,13 @@ export interface Offer {
   coverage?: Coverage;
 }
 
-/** Lê o peso da descrição da RevGás, ex.: "GLP 13KG". */
+/**
+ * Peso do gás pela descrição da RevGás, ex.: "GLP 13KG". Só produto de gás
+ * (começa com GLP): "VASILHAME 13KG" é o botijão vazio, outra mercadoria,
+ * e não pode pegar o preço do gás.
+ */
 export function sizeKgOf(description: string): number | null {
-  const match = /(\d+)\s*KG/i.exec(description);
+  const match = /^\s*GLP\b\D*?(\d+)\s*KG/i.exec(description);
   return match ? Number(match[1]) : null;
 }
 
@@ -113,11 +117,34 @@ export function sellable(catalog: CatalogProduct[]): CatalogProduct[] {
     .toSorted((a, b) => (a.sizeKg ?? 0) - (b.sizeKg ?? 0));
 }
 
+/**
+ * O que o bot oferece: um produto por peso, o de maior estoque. A revenda
+ * pode ter várias versões do mesmo botijão (marcas, lotes); mostrar todas
+ * só confunde. Empate: o de menor ID, para a escolha não mudar à toa.
+ */
+export function offered(catalog: CatalogProduct[]): CatalogProduct[] {
+  const bySize = new Map<number, CatalogProduct>();
+  for (const p of sellable(catalog)) {
+    const size = p.sizeKg ?? 0;
+    const best = bySize.get(size);
+    if (
+      !best ||
+      p.stockQuantity > best.stockQuantity ||
+      (p.stockQuantity === best.stockQuantity && p.id < best.id)
+    ) {
+      bySize.set(size, p);
+    }
+  }
+  return [...bySize.values()].toSorted(
+    (a, b) => (a.sizeKg ?? 0) - (b.sizeKg ?? 0),
+  );
+}
+
 export function findBySize(
   catalog: CatalogProduct[],
   sizeKg: number,
 ): CatalogProduct | undefined {
-  return sellable(catalog).find((p) => p.sizeKg === sizeKg);
+  return offered(catalog).find((p) => p.sizeKg === sizeKg);
 }
 
 /**
@@ -131,7 +158,7 @@ export function findRelative(
 ): { product?: CatalogProduct; reason?: 'no_reference' | 'none_in_direction' } {
   const current = catalog.find((p) => p.id === currentProductId);
   if (current?.sizeKg == null) return { reason: 'no_reference' };
-  const options = sellable(catalog).filter((p) => p.sizeKg !== null);
+  const options = offered(catalog).filter((p) => p.sizeKg !== null);
   const currentSize = current.sizeKg;
   const product =
     direction === 'bigger'

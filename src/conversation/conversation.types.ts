@@ -85,6 +85,8 @@ export const draftSchema = z.object({
   paymentFailures: z.number().int().nonnegative().default(0),
   /** Venda criada a partir do último pedido ("o mesmo de sempre"). */
   fromLastOrder: z.boolean().default(false),
+  /** O cliente tem pedido anterior neste número (mesmo que esgotado). */
+  hadLastOrder: z.boolean().default(false),
   saleId: z.number().nullable().default(null),
   /** Falhas seguidas da RevGás; na segunda, atendente (issue #14). */
   apiFailures: z.number().int().nonnegative().default(0),

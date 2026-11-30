@@ -4,6 +4,7 @@ import {
   isValidHours,
   isValidTimeZone,
 } from '../attendant/business-hours.js';
+import { REVGAS_TEST_ESTABLISHMENTS } from '../revgas/revgas.types.js';
 import { isValidPriceList } from './price-list.js';
 
 /**
@@ -29,6 +30,11 @@ export const envSchema = z
     REVGAS_API_BASE_URL: z.url().default('https://api.revgas.com/v1'),
     REVGAS_API_KEY: z.string().optional(),
     REVGAS_USE_MOCK: z.stringbool().default(true),
+    /**
+     * Simulador e painel do atendente com a API real. Só vale numa revenda
+     * de teste: lá, cada venda confirmada vira um pedido de verdade.
+     */
+    SIMULATOR_REAL_API: z.stringbool().default(false),
     /** A nota fiscal exige CPF de cliente novo. Na NFC-e é opcional. */
     CPF_REQUIRED: z.stringbool().default(false),
     /**
@@ -113,6 +119,17 @@ export const envSchema = z
           code: 'custom',
           path: ['REVGAS_ESTABLISHMENT_ID'],
           message: 'obrigatório quando REVGAS_USE_MOCK=false',
+        });
+      }
+
+      if (
+        env.SIMULATOR_REAL_API &&
+        !REVGAS_TEST_ESTABLISHMENTS.includes(env.REVGAS_ESTABLISHMENT_ID ?? 0)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SIMULATOR_REAL_API'],
+          message: `só numa revenda de teste (REVGAS_ESTABLISHMENT_ID=${REVGAS_TEST_ESTABLISHMENTS.join(' ou ')})`,
         });
       }
 

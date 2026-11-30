@@ -3,6 +3,7 @@ import type { Address, PaymentType } from '../revgas/revgas.types.js';
 import {
   findBySize,
   findRelative,
+  offered,
   matchPayment,
   offeredPayments,
   sellable,
@@ -218,7 +219,7 @@ export function askFor(field: Field, draft: Draft, offer: Offer): Reply {
     case 'product':
       return {
         text: 'Qual botijão você quer?',
-        buttons: sellable(offer.catalog).map((p) => ({
+        buttons: offered(offer.catalog).map((p) => ({
           id: `product:${p.id}`,
           label: `${p.description} - ${money(p.unitValue ?? 0)}`,
         })),

@@ -158,6 +158,16 @@ export function outsideCoverage(
   ]);
 }
 
+/**
+ * "O mesmo de sempre" sem pedido para repetir. Não é "não entendi": o
+ * cliente foi claro, só não há o que repetir. O bot explica e monta o pedido.
+ */
+export function noLastOrderNotice(draft: Draft): string {
+  return draft.hadLastOrder
+    ? 'Não consigo repetir o seu último pedido agora.'
+    : 'Não achei pedido anterior neste número, então vamos montar um agora.';
+}
+
 /** Não entendeu: repete a pergunta com botões; na segunda vez, atendente. */
 export function misunderstood(state: SessionState, retry: Reply): TurnOutcome {
   const misunderstandings = state.draft.misunderstandings + 1;
