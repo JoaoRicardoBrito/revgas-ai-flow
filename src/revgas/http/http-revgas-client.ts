@@ -11,6 +11,7 @@ import type {
   Product,
   Sale,
 } from '../revgas.types.js';
+import { isPaymentTypeCode } from '../revgas.types.js';
 import {
   cancelMotiveDto,
   customerDto,
@@ -159,11 +160,17 @@ export class HttpRevgasClient implements RevgasClient {
       establishment_id: this.options.establishmentId,
       status: 'ACTIVE',
     });
-    return items.map((p) => ({
-      id: p.id,
-      code: p.payment_type,
-      description: p.payment_type_description ?? p.payment_type,
-    }));
+    return items.flatMap((p) =>
+      isPaymentTypeCode(p.payment_type)
+        ? [
+            {
+              id: p.id,
+              code: p.payment_type,
+              description: p.payment_type_description ?? p.payment_type,
+            },
+          ]
+        : [],
+    );
   }
 
   // ---- Vendas -------------------------------------------------------------
@@ -455,10 +462,10 @@ function toSale(dto: SaleDto): Sale {
         }
       : null,
     items,
-    payments: (dto.payments ?? []).map((p) => ({
-      code: p.type,
-      value: p.value,
-    })),
+    // Pagamento com código desconhecido some: o bot pergunta de novo.
+    payments: (dto.payments ?? []).flatMap((p) =>
+      isPaymentTypeCode(p.type) ? [{ code: p.type, value: p.value }] : [],
+    ),
     total:
       dto.total ??
       items.reduce((sum, item) => sum + item.quantity * item.unitValue, 0),

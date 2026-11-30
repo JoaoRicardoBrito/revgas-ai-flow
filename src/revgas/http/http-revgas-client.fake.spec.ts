@@ -323,3 +323,36 @@ describe('HttpRevgasClient: nova tentativa só para consulta', () => {
     expect(created.createdAt).toBe(now.toISOString());
   });
 });
+
+describe('HttpRevgasClient: como a API real se comporta (2026-11-29)', () => {
+  it('ignora forma de pagamento com código fora da documentação', async () => {
+    const { client } = setup();
+
+    const codes = (await client.listPaymentTypes()).map((t) => t.code);
+
+    expect(codes).toContain('PIX');
+    expect(codes).not.toContain('GAS_DO_POVO');
+  });
+
+  it('venda paga com código desconhecido vem sem esse pagamento', async () => {
+    const { fake, client } = setup();
+    const last = fake.sales.find((s) => s.id === SEED.lastSaleOfRecurring);
+    for (const p of last?.payments ?? []) p.type = 'GAS_DO_POVO';
+
+    const read = await client.getSale(SEED.lastSaleOfRecurring);
+
+    expect(read.payments).toEqual([]);
+    expect(read.items).not.toHaveLength(0);
+  });
+
+  it('lista vazia (sem `data` na resposta) vira lista vazia', async () => {
+    const { client } = setup();
+
+    await expect(client.findCustomersByPhone('86999990999')).resolves.toEqual(
+      [],
+    );
+    await expect(
+      client.findLastSale(SEED.customerWithoutSales.id),
+    ).resolves.toBeNull();
+  });
+});

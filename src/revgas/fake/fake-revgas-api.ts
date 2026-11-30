@@ -48,7 +48,8 @@ export interface FakeProduct {
 
 export interface FakePaymentType {
   id: number;
-  payment_type: PaymentTypeCode;
+  /** Texto livre: a API real tem códigos fora da documentação. */
+  payment_type: PaymentTypeCode | 'GAS_DO_POVO';
   payment_type_description: string;
   status: 'ACTIVE' | 'INACTIVE';
   establishment_id: number;
@@ -86,7 +87,11 @@ export interface FakeSale {
     value: number;
     discount: number;
   }[];
-  payments: { id: number; type: PaymentTypeCode; value: number }[];
+  payments: {
+    id: number;
+    type: FakePaymentType['payment_type'];
+    value: number;
+  }[];
   logs: {
     id: number;
     sale_id: number;
@@ -261,8 +266,9 @@ export class FakeRevgasApi {
     }
 
     const auth = request.headers.get('Authorization');
+    // Como a API real (2026-11-29): sem chave 401, chave errada 403.
     if (!auth) return standardError(401);
-    if (auth !== this.options.apiKey) return standardError(401);
+    if (auth !== this.options.apiKey) return standardError(403);
 
     for (const route of this.routes) {
       if (route.method !== request.method) continue;
@@ -767,7 +773,8 @@ function paginate(items: unknown[], query: URLSearchParams): Response {
   );
   const data = items.slice((page - 1) * pageSize, page * pageSize);
   return json(200, {
-    data,
+    // A API real omite `data` quando a página é vazia.
+    ...(data.length > 0 ? { data } : {}),
     pagination: {
       page,
       page_size: pageSize,

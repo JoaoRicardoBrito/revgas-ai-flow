@@ -164,6 +164,8 @@ export function createSeed(now: Date): FakeSeed {
     paymentType(7, 'CREDITO_CLIENTE', 'Fiado'),
     paymentType(8, 'FETLOCK', 'Boleto Bancário'),
     paymentType(6, 'BANKDRAFT', 'Cheque', 'INACTIVE'),
+    // Código fora da documentação, visto na API real: o bot ignora.
+    paymentType(9, 'GAS_DO_POVO', 'Gás do Povo'),
   ];
 
   const sales: FakeSale[] = [

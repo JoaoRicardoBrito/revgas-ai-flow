@@ -91,12 +91,13 @@ export function readContract(target: ContractTarget): void {
       }
     });
 
-    it('busca cliente por telefone sem quebrar', async () => {
+    it('telefone sem cliente devolve lista vazia', async () => {
+      // A API recusa números implausíveis (ex.: 11900000000) com 422.
       const customers = await target
         .client()
-        .findCustomersByPhone('11900000000');
+        .findCustomersByPhone('11987654321');
 
-      expect(Array.isArray(customers)).toBe(true);
+      expect(customers).toEqual([]);
     });
 
     it('não chama a API com telefone inválido', async () => {
@@ -105,10 +106,11 @@ export function readContract(target: ContractTarget): void {
       ).resolves.toEqual([]);
     });
 
-    it('recusa chave inválida com unauthorized', async () => {
+    it('recusa chave errada com forbidden', async () => {
+      // A API real responde 403 para chave errada; 401 só sem chave.
       await expectRevgasError(
         target.clientWithBadKey().listProducts(),
-        'unauthorized',
+        'forbidden',
       );
     });
   });

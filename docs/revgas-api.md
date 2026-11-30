@@ -45,6 +45,18 @@ Existem e ainda não usamos: `PUT /sales/{id}/warning` (Avisar), `/confirm`, `/i
 - **Cancelamento:** o estabelecimento tem `allow_cancel_sale` ("permitir cancelamento de vendas fora do prazo"), o que indica um prazo que não está documentado.
 - **Campos obrigatórios:** a especificação não marca nenhum. O fake supõe `name` no cliente e `products` na venda.
 
+## Visto na API real (2026-11-29, só leitura)
+
+Diferenças entre a documentação e o que a produção responde. O fake reproduz todas.
+
+| Comportamento | O que fazemos |
+|---------------|---------------|
+| Listagem vazia vem só com `pagination`, **sem** `data` (clientes e vendas) | `data` ausente vira lista vazia |
+| `payment_type` tem códigos fora da documentação (`GAS_DO_POVO`) | Formas e pagamentos de venda com código desconhecido são ignorados; o bot pergunta a forma de pagamento |
+| Sem chave: 401. Chave errada: **403** | Chave errada vira `forbidden` |
+| `GET /customers?phone=` recusa número implausível com 422 (`phone.invalid`), mesmo com 10 ou 11 dígitos (ex.: `11900000000`) | Nada: números reais do WhatsApp passam. O contrato usa um número plausível |
+| `GET /establishments` lista as revendas da chave, com `status` (`T` e `A`) | Ainda sem uso. `T` parece ser revenda de teste (pergunta 8 da #1) |
+
 ## O que o fake supõe
 
 Comportamentos não documentados, marcados com `SUPOSIÇÃO` em [`fake-revgas-api.ts`](../src/revgas/fake/fake-revgas-api.ts):
