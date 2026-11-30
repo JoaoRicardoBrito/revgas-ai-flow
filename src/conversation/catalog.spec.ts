@@ -7,6 +7,7 @@ import {
   parsePriceList,
   sellable,
   type CatalogProduct,
+  sizeKgOf,
 } from './catalog.js';
 import { fakeRevgas } from './testing.js';
 
@@ -204,5 +205,19 @@ describe('Catalog com fake de rede', () => {
     await catalog.offer();
 
     expect(getProduct).not.toHaveBeenCalled();
+  });
+});
+
+describe('peso do gás pela descrição', () => {
+  it.each([
+    ['GLP 13KG', 13],
+    ['GLP 13KG ENVASADO NO BOTIJÃO', 13],
+    ['glp 45 kg MA', 45],
+    // Botijão vazio, água e acessórios não são gás: ficam sem preço.
+    ['VASILHAME 13KG ENVASADO NO BOTIJÃO', null],
+    ['AGUA 20L', null],
+    ['KIT REGULADOR DE PRESSÃO', null],
+  ])('%s → %s', (description, kg) => {
+    expect(sizeKgOf(description)).toBe(kg);
   });
 });

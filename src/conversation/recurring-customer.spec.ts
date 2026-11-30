@@ -55,7 +55,7 @@ describe('cliente recorrente', () => {
       location: 'Rua das Flores',
       number: '123',
       total: 120,
-      payments: [expect.objectContaining({ type: 'PIX', value: 120 })],
+      payments: [expect.objectContaining({ payment_type: 'PIX', value: 120 })],
     });
   });
 

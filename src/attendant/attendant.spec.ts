@@ -5,7 +5,7 @@ import {
   type DatabaseConnection,
 } from '../database/database.js';
 import { handoffView } from './handoff-view.js';
-import { isLocalDemoRequest } from './local-demo.guard.js';
+import { demoAllowedWith, isLocalDemoRequest } from './local-demo.guard.js';
 
 let connection: DatabaseConnection;
 let store: ConversationStore;
@@ -74,4 +74,23 @@ describe('painel do atendente', () => {
   ])('acesso de %s com %o = %s', (remoteAddress, headers, allowed) => {
     expect(isLocalDemoRequest({ remoteAddress, headers })).toBe(allowed);
   });
+
+  it.each([
+    [true, false, undefined, true],
+    [false, false, 2580, false],
+    [false, true, 2580, true],
+    [false, true, 3279, false],
+    [false, true, undefined, false],
+  ])(
+    'mock=%s, liberado=%s, revenda=%s: tela = %s',
+    (mock, realApi, establishment, allowed) => {
+      expect(
+        demoAllowedWith({
+          REVGAS_USE_MOCK: mock,
+          SIMULATOR_REAL_API: realApi,
+          REVGAS_ESTABLISHMENT_ID: establishment,
+        }),
+      ).toBe(allowed);
+    },
+  );
 });

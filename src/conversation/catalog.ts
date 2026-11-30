@@ -34,9 +34,13 @@ export interface Offer {
   coverage?: Coverage;
 }
 
-/** Lê o peso da descrição da RevGás, ex.: "GLP 13KG". */
+/**
+ * Peso do gás pela descrição da RevGás, ex.: "GLP 13KG". Só produto de gás
+ * (começa com GLP): "VASILHAME 13KG" é o botijão vazio, outra mercadoria,
+ * e não pode pegar o preço do gás.
+ */
 export function sizeKgOf(description: string): number | null {
-  const match = /(\d+)\s*KG/i.exec(description);
+  const match = /^\s*GLP\b\D*?(\d+)\s*KG/i.exec(description);
   return match ? Number(match[1]) : null;
 }
 

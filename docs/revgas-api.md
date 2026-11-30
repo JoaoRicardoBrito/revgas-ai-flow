@@ -55,7 +55,9 @@ Diferenças entre a documentação e o que a produção responde. O fake reprodu
 | `payment_type` tem códigos fora da documentação (`GAS_DO_POVO`) | Formas e pagamentos de venda com código desconhecido são ignorados; o bot pergunta a forma de pagamento |
 | Sem chave: 401. Chave errada: **403** | Chave errada vira `forbidden` |
 | `GET /customers?phone=` recusa número implausível com 422 (`phone.invalid`), mesmo com 10 ou 11 dígitos (ex.: `11900000000`) | Nada: números reais do WhatsApp passam. O contrato usa um número plausível |
-| `GET /establishments` lista as revendas da chave, com `status` (`T` e `A`) | Ainda sem uso. `T` parece ser revenda de teste (pergunta 8 da #1) |
+| Na venda, `lat`/`lon` são número e o pagamento usa `payment_type` (a documentação diz texto e `type`) | Aceita número ou texto; lê `payment_type` |
+| O catálogo mistura gás, vasilhame, água e acessórios (ex.: `GLP 13KG` e `VASILHAME 13KG`) | Só produto que começa com `GLP` recebe preço; o resto não é oferecido |
+| `GET /establishments` lista as revendas da chave, com `status` (`T` e `A`) | 2580 é a revenda de teste (confirmado em 2026-11-30). Só nela o simulador usa a API real |
 
 ## O que o fake supõe
 

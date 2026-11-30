@@ -59,7 +59,7 @@ function pastSale(
         discount: 0,
       },
     ],
-    payments: [{ id: id * 10, type: 'MONEY', value: 115 }],
+    payments: [{ id: id * 10, payment_type: 'MONEY', value: 115 }],
     logs: [{ id: id * 10, sale_id: id, status: 'OPEN', created_at: createdAt }],
     created_at: createdAt,
   };
@@ -202,7 +202,7 @@ export function createSeed(now: Date): FakeSeed {
           discount: 0,
         },
       ],
-      payments: [{ id: 1, type: 'PIX', value: 120 }],
+      payments: [{ id: 1, payment_type: 'PIX', value: 120 }],
       logs: [
         {
           id: 1,

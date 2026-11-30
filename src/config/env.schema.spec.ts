@@ -35,6 +35,23 @@ describe('validateEnv', () => {
     );
   });
 
+  it('simulador com a API real só numa revenda de teste', () => {
+    const real = {
+      REVGAS_USE_MOCK: 'false',
+      REVGAS_API_KEY: 'chave',
+      SIMULATOR_REAL_API: 'true',
+    };
+
+    expect(
+      validateEnv({ ...real, REVGAS_ESTABLISHMENT_ID: '2580' })
+        .SIMULATOR_REAL_API,
+    ).toBe(true);
+    expect(() =>
+      validateEnv({ ...real, REVGAS_ESTABLISHMENT_ID: '3279' }),
+    ).toThrow(/SIMULATOR_REAL_API/);
+    expect(validateEnv({}).SIMULATOR_REAL_API).toBe(false);
+  });
+
   it('recusa PORT e URL inválidas', () => {
     expect(() => validateEnv({ PORT: 'abc' })).toThrow(/PORT/);
     expect(() => validateEnv({ REVGAS_API_BASE_URL: 'nao-e-url' })).toThrow(

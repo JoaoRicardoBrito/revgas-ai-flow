@@ -464,7 +464,9 @@ function toSale(dto: SaleDto): Sale {
     items,
     // Pagamento com código desconhecido some: o bot pergunta de novo.
     payments: (dto.payments ?? []).flatMap((p) =>
-      isPaymentTypeCode(p.type) ? [{ code: p.type, value: p.value }] : [],
+      isPaymentTypeCode(p.payment_type)
+        ? [{ code: p.payment_type, value: p.value }]
+        : [],
     ),
     total:
       dto.total ??

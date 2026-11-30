@@ -6,6 +6,12 @@
  * Referência: https://revgas.stoplight.io/docs/revgas-api
  */
 
+/**
+ * Revendas de teste na RevGás: só nelas o simulador pode usar a API real.
+ * 2580 "RevGás Técnico", confirmada pelo time em 2026-11-30.
+ */
+export const REVGAS_TEST_ESTABLISHMENTS: readonly number[] = [2580];
+
 /** Formas de pagamento aceitas pela API (`payment_type`). */
 export const PAYMENT_TYPE_CODES = [
   'MONEY',

@@ -337,7 +337,7 @@ describe('HttpRevgasClient: como a API real se comporta (2026-11-29)', () => {
   it('venda paga com código desconhecido vem sem esse pagamento', async () => {
     const { fake, client } = setup();
     const last = fake.sales.find((s) => s.id === SEED.lastSaleOfRecurring);
-    for (const p of last?.payments ?? []) p.type = 'GAS_DO_POVO';
+    for (const p of last?.payments ?? []) p.payment_type = 'GAS_DO_POVO';
 
     const read = await client.getSale(SEED.lastSaleOfRecurring);
 

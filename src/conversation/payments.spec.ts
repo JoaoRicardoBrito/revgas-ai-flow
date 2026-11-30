@@ -352,7 +352,7 @@ describe('pagamento recusado (simulado no mock)', () => {
     const sold = await runTurn(again, tapped('confirm'), ctx);
 
     expect(sold.step).toBe('sale_created');
-    expect(fake.sales.at(-1)?.payments[0]?.type).toBe('MONEY');
+    expect(fake.sales.at(-1)?.payments[0]?.payment_type).toBe('MONEY');
   });
 
   it('na segunda recusa, passa para o atendente', async () => {

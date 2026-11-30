@@ -175,7 +175,7 @@ export function App() {
           ready={Boolean(phone)}
           notice={
             loadError
-              ? 'Simulador indisponível. Ele só funciona em modo mock, nesta máquina.'
+              ? 'Simulador indisponível. Ele só funciona nesta máquina, com a RevGás simulada ou com a revenda de teste liberada.'
               : null
           }
           onSend={(message, shown) => void send(message, shown)}
