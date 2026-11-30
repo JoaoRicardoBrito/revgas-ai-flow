@@ -25,8 +25,10 @@ import { MessageExtractor } from '../llm/message-extractor.js';
 import { SEED } from '../revgas/fake/seed.js';
 import {
   ConversationService,
+  houseNumber,
   type IncomingMessage,
 } from './conversation.service.js';
+import { NO_GEOCODER, type ReverseGeocoder } from '../geo/reverse-geocoder.js';
 import { fakeRevgas, fullAddress, NO_DATA } from './testing.js';
 
 /** LLM que responde por texto exato; texto desconhecido = fora do ar. */
@@ -72,7 +74,13 @@ beforeEach(async () => {
   await connection.db.delete(conversations);
 });
 
-function setup(options: { cpfRequired?: boolean; fakeClock?: Date } = {}) {
+function setup(
+  options: {
+    cpfRequired?: boolean;
+    fakeClock?: Date;
+    geocoder?: ReverseGeocoder;
+  } = {},
+) {
   const fakeClock = options.fakeClock;
   const { fake, revgas, catalog } = fakeRevgas(
     {},
@@ -94,6 +102,11 @@ function setup(options: { cpfRequired?: boolean; fakeClock?: Date } = {}) {
       paymentMethod: 'pix',
     },
     'Ana Teste': { customerName: 'Ana Teste' },
+    'quero um P13 no pix, sou Ana Teste': {
+      productSizeKg: 13,
+      paymentMethod: 'pix',
+      customerName: 'Ana Teste',
+    },
     cancela: { intent: 'cancel' },
   });
   const service = new ConversationService(
@@ -106,6 +119,7 @@ function setup(options: { cpfRequired?: boolean; fakeClock?: Date } = {}) {
       cpfRequired: options.cpfRequired ?? false,
       // Turno instantâneo, para os horários esperados serem exatos.
       clock: () => 0,
+      ...(options.geocoder ? { geocoder: options.geocoder } : {}),
     },
   );
   let seq = 0;
@@ -437,6 +451,83 @@ describe('ConversationService: localização (issue #11)', () => {
     expect(llm.calls).toBe(before);
     expect(result.replies[0]?.text).toMatch(/Recebi sua localização/);
   });
+
+  it('localização com rua no mapa: pede só o número e monta o endereço', async () => {
+    const geocoder: ReverseGeocoder = {
+      lookup: () =>
+        Promise.resolve({
+          street: 'Rua Angélica',
+          neighborhood: 'Fátima',
+          city: 'Teresina',
+          state: 'Piauí',
+        }),
+    };
+    const { send, llm, fake } = setup({ geocoder });
+    const phone = '5586933332222';
+    await send(phone, { text: 'quero um P13 no pix, sou Ana Teste' }, at(0))
+      .result;
+
+    const located = await send(
+      phone,
+      { location: { latitude: -5.08, longitude: -42.79 } },
+      at(10),
+    ).result;
+    const asked = located.replies.map((r) => r.text).join('\n');
+    expect(asked).toMatch(/Recebi sua localização: Rua Angélica, Fátima\./);
+    expect(asked).toMatch(
+      /Você está na Rua Angélica, Fátima\? Me diga o número/,
+    );
+
+    const before = llm.calls;
+    const summary = await send(phone, { text: '1651' }, at(20)).result;
+    expect(llm.calls).toBe(before); // O número o código lê sozinho.
+    expect(summary.step).toBe('confirming');
+    expect(summary.replies[0]?.text).toMatch(/Rua Angélica, 1651 - Fátima/);
+
+    await send(phone, { buttonId: 'confirm' }, at(30)).result;
+    const created = fake.sales.at(-1);
+    expect(created).toMatchObject({
+      location: 'Rua Angélica',
+      number: '1651',
+      neighborhood: 'Fátima',
+      city: 'Teresina',
+    });
+    expect(created?.lat).toBeCloseTo(-5.08);
+  });
+
+  it('o mapa não achou a rua: pede o endereço completo, como antes', async () => {
+    const { send } = setup({ geocoder: NO_GEOCODER });
+    const phone = '5586933333333';
+    await send(phone, { text: 'quero um P13 no pix, sou Ana Teste' }, at(0))
+      .result;
+    const located = await send(
+      phone,
+      { location: { latitude: -5.08, longitude: -42.79 } },
+      at(10),
+    ).result;
+    expect(located.replies.map((r) => r.text).join('\n')).toMatch(
+      /Recebi sua localização\.\n.*rua, o número e o bairro/,
+    );
+  });
+});
+
+describe('houseNumber', () => {
+  it.each([
+    ['1651', '1651'],
+    ['nº 45', '45'],
+    ['número 12', '12'],
+    ['casa 12B', '12B'],
+    [' 300. ', '300'],
+  ])('"%s" vira %s', (text, number) => {
+    expect(houseNumber(text)).toBe(number);
+  });
+
+  it.each(['Rua Nova 45', 'quero 2', 'Ana Teste', '1651 Ana'])(
+    '"%s" não é só o número',
+    (text) => {
+      expect(houseNumber(text)).toBeNull();
+    },
+  );
 });
 
 async function withSale() {

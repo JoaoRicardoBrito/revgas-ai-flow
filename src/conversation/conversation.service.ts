@@ -7,9 +7,11 @@ import type {
 import { measureRevgas } from '../metrics/revgas-timing.js';
 import { findCpf, isValidCpf, maskCpf } from '../common/cpf.js';
 import type { Conversation } from '../database/schema.js';
+import type { ReverseGeocoder } from '../geo/reverse-geocoder.js';
 import { EXPECTING, type MessageExtractor } from '../llm/message-extractor.js';
 import type { RevgasClient } from '../revgas/revgas-client.js';
 import type { Catalog } from './catalog.js';
+import { missingFields } from './draft.js';
 import type { Coverage } from './coverage.js';
 import {
   draftSchema,
@@ -80,6 +82,8 @@ export interface ConversationServiceOptions {
   businessHours?: BusinessHours;
   /** Quanto a entrega costuma levar (DELIVERY_ESTIMATE). */
   deliveryEstimate?: string;
+  /** Rua e bairro a partir da localização. Sem ele, só o ponto. */
+  geocoder?: ReverseGeocoder;
 }
 
 /**
@@ -219,6 +223,13 @@ export class ConversationService {
     } else if (message.media && !text.trim()) {
       // Áudio, imagem etc. sem texto: o bot não lê (issue #14).
       signal = signalFromMedia(message.media);
+    } else if (
+      state.draft.pendingPlace &&
+      missingFields(state.draft)[0] === 'address' &&
+      houseNumber(text)
+    ) {
+      // Depois da localização, o número da casa: o código lê sozinho.
+      signal = numberSignal(houseNumber(text) ?? '', text);
     } else if (state.draft.expecting === 'cpf' && findCpf(text)) {
       // Resposta ao pedido de CPF: o código lê, o texto não vai ao LLM.
       signal = { ...signalFromButton(''), intent: 'order', button: null, text };
@@ -322,11 +333,15 @@ export class ConversationService {
       await this.store.addLlmTime(conversationId, extraction.durationMs);
       return { ...signalFromExtraction(extraction, null), location: point };
     }
+    const place =
+      (await this.options.geocoder?.lookup(point.latitude, point.longitude)) ??
+      null;
     return {
       ...signalFromButton(''),
       intent: 'change_address',
       button: null,
       location: point,
+      place,
     };
   }
 
@@ -349,6 +364,43 @@ export function loadState(conversation: Conversation): SessionState {
   const parsed = draftSchema.safeParse(conversation.collected);
   const draft: Draft = parsed.success ? parsed.data : emptyDraft();
   return { step, draft };
+}
+
+/**
+ * Mensagem que é só o número da casa ("1651", "nº 45", "casa 12B"). Mais
+ * que isso (nome, rua) vai para o LLM.
+ */
+export function houseNumber(text: string): string | null {
+  const match =
+    /^\s*(?:n[º°o]?\.?|n[úu]mero|casa)?\s*(\d{1,5}[a-z]?)\s*\.?\s*$/i.exec(
+      text,
+    );
+  return match?.[1] ?? null;
+}
+
+function numberSignal(number: string, text: string): Signal {
+  return {
+    ...signalFromButton(''),
+    intent: 'order',
+    button: null,
+    text,
+    extraction: {
+      intent: 'order',
+      productSizeKg: null,
+      productRelative: null,
+      quantity: null,
+      address: {
+        street: null,
+        number,
+        neighborhood: null,
+        complement: null,
+        landmark: null,
+      },
+      paymentMethod: null,
+      changeFor: null,
+      customerName: null,
+    },
+  };
 }
 
 /** Texto gravado no banco: CPF só com os dois últimos dígitos. */

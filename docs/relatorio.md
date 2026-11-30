@@ -176,7 +176,7 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 
 **Causa e correção das perguntas:** o bot não tinha intenção para pergunta, então tratava como assunto fora de gás. Agora o LLM reconhece três perguntas (prazo, modelos e preço). O bot responde e volta para onde a conversa estava, sem perder o que já foi dito. Modelos e preço vêm do catálogo da revenda, nunca do LLM. O prazo vem da configuração da revenda (`DELIVERY_ESTIMATE`); sem ele, o bot não promete prazo.
 
-**Endereço desconhecido:** "não sei o endereço" virou uma intenção própria. O bot pede a localização do WhatsApp; com ela, o entregador tem o ponto no mapa. Se o cliente ainda não souber a rua e o número, o atendente assume com a localização em mãos.
+**Endereço desconhecido:** "não sei o endereço" virou uma intenção própria. O bot pede a localização do WhatsApp e, com ela, acha a rua e o bairro no mapa (OpenStreetMap, gratuito) e pergunta só o número: "Você está na Avenida Miguel Rosa, Centro? Me diga o número da casa." O entregador recebe o ponto no mapa. Se o cliente não souber nem o número, o atendente assume com a localização em mãos.
 
 **Com o Groq real,** as frases de pergunta e de "não sei o endereço" dos cenários foram classificadas certo em todas as tentativas, inclusive "demora muito a entrega hoje?", que antes virava reclamação. Uma reclamação de verdade ("pedi faz 2 horas e até agora nada") continua indo ao atendente.
 
@@ -186,7 +186,7 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 - **A chave da RevGás exposta no início foi revogada e trocada.**
 - **Dados pessoais mínimos:** telefone, endereço e mensagens ficam só no banco, nunca nos logs. CPF só se a nota fiscal exigir.
 - **Retenção:** política descrita no README. A exclusão automática ainda precisa ser implementada antes do uso com clientes reais.
-- **Terceiros:** o texto do cliente vai ao Groq para extração. Isso precisa constar na política de privacidade da revenda.
+- **Terceiros:** o texto do cliente vai ao Groq para extração, e a localização (só as coordenadas) vai ao OpenStreetMap para achar a rua. Isso precisa constar na política de privacidade da revenda.
 
 ## 10. Estado do projeto
 
@@ -194,7 +194,7 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 
 - Conversa completa para cliente recorrente e novo, com alteração, cancelamento, troco, falta de estoque, pagamento recusado e atendente.
 - Respostas para perguntas de prazo, modelos e preço no meio do pedido, e pedido de localização para quem não sabe o endereço.
-- Integração com a API da RevGás (leitura real testada; vendas na revenda de teste).
+- Integração com a API da RevGás: leitura, cadastro de cliente novo, venda e cancelamento testados na revenda de teste.
 - Simulador de chat com cronômetro, painel de tempo, Pix de demonstração e botão para mandar localização.
 - Painel do atendente, canal WhatsApp opcional, métricas por pedido.
 - Simulação em lote com relatório.

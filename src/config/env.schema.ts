@@ -52,6 +52,11 @@ export const envSchema = z
      * de demonstração no mock; no modo real, o bot não promete prazo.
      */
     DELIVERY_ESTIMATE: z.string().trim().min(1).max(60).optional(),
+    /**
+     * Rua e bairro a partir da localização do cliente (OpenStreetMap). Vazio:
+     * ligado, exceto nos testes. O ponto vai para o OpenStreetMap.
+     */
+    REVERSE_GEOCODING: z.stringbool().optional(),
     /** Bairros atendidos, separados por vírgula. Vazio: sem restrição por bairro. */
     COVERAGE_NEIGHBORHOODS: z.string().optional(),
     /** Ponto da loja para o raio de entrega: "latitude,longitude". */

@@ -30,16 +30,27 @@ export interface Point {
 export type Outgoing =
   { text: string } | { buttonId: string } | { location: Point };
 
-/**
- * Ponto de demonstração no centro de Teresina, com uma pequena variação
- * para cada envio não cair exatamente no mesmo lugar.
- */
-export function demoLocation(): Point {
-  return { latitude: -5.0892 + jitter(), longitude: -42.8016 + jitter() };
-}
+/** Centro de Teresina: usado quando o navegador não dá a localização. */
+export const DEMO_POINT: Point = { latitude: -5.0892, longitude: -42.8016 };
 
-function jitter(): number {
-  return (Math.random() - 0.5) * 0.02;
+/**
+ * Localização real do computador (o navegador pede permissão). Sem
+ * permissão, sem sinal ou demorando: o ponto de demonstração.
+ */
+export function currentLocation(): Promise<{ point: Point; real: boolean }> {
+  const fallback = { point: DEMO_POINT, real: false };
+  if (!('geolocation' in navigator)) return Promise.resolve(fallback);
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        resolve({
+          point: { latitude: coords.latitude, longitude: coords.longitude },
+          real: true,
+        }),
+      () => resolve(fallback),
+      { timeout: 8000, maximumAge: 60_000 },
+    );
+  });
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {

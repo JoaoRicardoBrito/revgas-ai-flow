@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Extraction, Intent } from '../llm/extraction.schema.js';
 import type { Expecting } from '../llm/message-extractor.js';
+import type { Place } from '../geo/reverse-geocoder.js';
 import { PAYMENT_TYPE_CODES, type Address } from '../revgas/revgas.types.js';
 
 /** Etapas da conversa (issue #6). */
@@ -110,6 +111,20 @@ export const draftSchema = z.object({
     .nullable()
     .default(null),
   /**
+   * Rua e bairro achados no mapa para a localização recebida: falta só o
+   * número (ou o cliente manda outro endereço).
+   */
+  pendingPlace: z
+    .object({
+      street: z.string(),
+      neighborhood: z.string(),
+      city: z.string().optional(),
+      state: z.string().optional(),
+      postalCode: z.string().optional(),
+    })
+    .nullable()
+    .default(null),
+  /**
    * O cliente já disse que não sabe o endereço e recebeu o pedido de
    * localização. Na segunda vez, atendente.
    */
@@ -182,6 +197,8 @@ export interface Signal {
   media?: MediaKind | null;
   /** Localização do WhatsApp, quando a mensagem é um ponto no mapa. */
   location: { latitude: number; longitude: number } | null;
+  /** Rua e bairro achados no mapa para a localização (geocodificação). */
+  place?: Place | null;
   /**
    * Texto cru, para o que o código lê sozinho (CPF). Não vai para o LLM
    * de novo nem para log.

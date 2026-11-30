@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { demoLocation, type Outgoing, type Reply } from './api';
+import { currentLocation, type Outgoing, type Reply } from './api';
 import { OrderTicket } from './OrderTicket';
 import { parsePix } from './pix';
 import { PixCard } from './PixCard';
@@ -29,11 +29,27 @@ export function Chat({
   onSend: (message: Outgoing, shown: string) => void;
 }) {
   const [text, setText] = useState('');
+  const [locating, setLocating] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [entries.length]);
+
+  async function shareLocation() {
+    setLocating(true);
+    try {
+      const { point, real } = await currentLocation();
+      onSend(
+        { location: point },
+        real
+          ? '📍 Localização enviada'
+          : '📍 Localização de demonstração (centro de Teresina)',
+      );
+    } finally {
+      setLocating(false);
+    }
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -86,11 +102,10 @@ export function Chat({
           type="button"
           className="locate"
           aria-label="Enviar localização"
-          title="Enviar localização (ponto de demonstração em Teresina)"
-          disabled={busy || !ready}
-          onClick={() =>
-            onSend({ location: demoLocation() }, '📍 Localização enviada')
-          }
+          title="Enviar localização"
+          aria-busy={locating}
+          disabled={busy || !ready || locating}
+          onClick={() => void shareLocation()}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z" />

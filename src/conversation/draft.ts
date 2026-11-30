@@ -86,12 +86,14 @@ export function applySignal(
   }
 
   // Endereço: digitado, salvo (botão) ou localização do WhatsApp (issue #11).
-  // A localização sozinha não diz rua e número: guardamos o ponto para o
-  // entregador e pedimos o resto.
+  // A localização sozinha não diz o número: guardamos o ponto para o
+  // entregador e, se o mapa achou rua e bairro, pedimos só o número.
   if (signal.location) {
     next.pendingLocation = signal.location;
+    next.pendingPlace = signal.place ?? null;
   }
   const a = x?.address;
+  const place = next.pendingPlace;
   let candidate: Address | undefined;
   if (a?.street && a.number && a.neighborhood) {
     candidate = {
@@ -101,15 +103,31 @@ export function applySignal(
       ...(a.complement ? { complement: a.complement } : {}),
       ...(a.landmark ? { landmark: a.landmark } : {}),
     };
-    const point = next.pendingLocation;
-    if (point) {
-      candidate.latitude = String(point.latitude);
-      candidate.longitude = String(point.longitude);
-    }
+  } else if (place && a?.number && !a.street) {
+    // Só o número, depois da localização: rua e bairro vêm do mapa.
+    candidate = {
+      street: place.street,
+      number: a.number,
+      neighborhood: place.neighborhood,
+      ...(place.city ? { city: place.city } : {}),
+      ...(place.state ? { state: place.state } : {}),
+      ...(place.postalCode ? { postalCode: place.postalCode } : {}),
+      ...(a.complement ? { complement: a.complement } : {}),
+      ...(a.landmark ? { landmark: a.landmark } : {}),
+    };
   } else if (a?.street || a?.number || a?.neighborhood) {
     notices.push('Preciso da rua, do número e do bairro.');
   } else if (signal.location) {
-    notices.push('Recebi sua localização.');
+    notices.push(
+      place
+        ? `Recebi sua localização: ${place.street}, ${place.neighborhood}.`
+        : 'Recebi sua localização.',
+    );
+  }
+  const point = next.pendingLocation;
+  if (candidate && point) {
+    candidate.latitude = String(point.latitude);
+    candidate.longitude = String(point.longitude);
   }
   const savedIndex = valueOf(signal.button, 'address');
   if (savedIndex !== null) {
@@ -120,6 +138,7 @@ export function applySignal(
     if (isCovered(candidate, offer.coverage ?? NO_COVERAGE_RULES)) {
       next.address = candidate;
       next.pendingLocation = null;
+      next.pendingPlace = null;
     } else {
       outsideCoverage = true;
       notices.push(`Ainda não entregamos em ${candidate.neighborhood}.`);
@@ -199,13 +218,21 @@ const FIELD_HINTS: Readonly<Record<Field, string>> = {
   cpf: 'seu CPF (a nota fiscal exige)',
 };
 
+function hintFor(field: Field, draft: Draft): string {
+  const place = draft.pendingPlace;
+  if (field === 'address' && place) {
+    return `o número da casa na ${place.street} (se não for aí, o endereço completo)`;
+  }
+  return FIELD_HINTS[field];
+}
+
 /**
  * Cliente novo sem vários dados: pede tudo de uma vez, para ele poder
  * responder numa mensagem só (issue #8). Os botões são do primeiro campo
  * com opções fechadas, para quem prefere tocar.
  */
 export function askForMany(fields: Field[], draft: Draft, offer: Offer): Reply {
-  const list = fields.map((f) => `- ${FIELD_HINTS[f]}`).join('\n');
+  const list = fields.map((f) => `- ${hintFor(f, draft)}`).join('\n');
   const closed = fields.find((f) => f === 'product' || f === 'payment');
   return {
     text: `Para anotar seu pedido, me diga numa mensagem só:\n${list}`,
@@ -225,6 +252,12 @@ export function askFor(field: Field, draft: Draft, offer: Offer): Reply {
         })),
       };
     case 'address': {
+      if (draft.pendingLocation && draft.pendingPlace) {
+        const { street, neighborhood } = draft.pendingPlace;
+        return {
+          text: `Você está na ${street}, ${neighborhood}? Me diga o número da casa. Se não for aí, mande o endereço completo.`,
+        };
+      }
       if (draft.pendingLocation) {
         return {
           text: 'Para o entregador achar, me diga a rua, o número e o bairro.',
