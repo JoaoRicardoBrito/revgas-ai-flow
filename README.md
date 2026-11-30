@@ -41,7 +41,27 @@ npm run demo   # compila e sobe; abra http://localhost:3000/chat/
 
 A tela usa o mesmo núcleo de conversa do canal WhatsApp. Escolha o cliente simulado (recorrente, sem pedidos ou novo). Sem `GROQ_API_KEY`, só os botões são entendidos; para escrever livremente, use uma chave do plano gratuito da Groq. O simulador só responde em modo mock e na própria máquina.
 
+Ao lado do chat, o painel de tempo mostra o cronômetro do pedido, a comparação com os 5 minutos de hoje e o histórico com o tempo por etapa (LLM, RevGás e o restante, que é principalmente o cliente respondendo).
+
 Para mexer na tela com recarga automática, rode `npm run start:dev` e, em outro terminal, `npm run web:dev` (http://localhost:5173/chat/).
+
+### WhatsApp (opcional)
+
+Canal real com o número de teste gratuito da Meta, no mesmo núcleo de conversa do simulador. Mantenha `REVGAS_USE_MOCK=true`: com a API real, um pedido feito pelo WhatsApp vira venda de verdade.
+
+1. Em [developers.facebook.com](https://developers.facebook.com), crie um app com o produto WhatsApp. Em "API Setup", pegue o token de acesso (o temporário vale 24 horas) e o ID do número de teste, e cadastre o seu telefone como destinatário. O App Secret fica em "App settings > Basic".
+2. No `.env`, preencha `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` e `WHATSAPP_VERIFY_TOKEN` (uma frase longa que você inventa). Suba com `npm run demo`.
+3. Abra um túnel gratuito com o [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), que não pede conta:
+
+   ```bash
+   cloudflared tunnel --url http://localhost:3000
+   ```
+
+4. Na Meta, em "WhatsApp > Configuration", informe `https://<endereço-do-túnel>/whatsapp/webhook` e o mesmo `WHATSAPP_VERIFY_TOKEN`, e assine o campo `messages`. O endereço muda a cada vez que o túnel sobe.
+
+Pelo túnel, o webhook só aceita mensagens assinadas pela Meta, e o simulador e o painel do atendente respondem 404. `/health` e `/metrics` (tempos dos pedidos, sem dados pessoais) ficam visíveis a quem tiver o endereço: feche o túnel depois da demo. Não use `--http-host-header`, que faria o pedido de fora parecer local.
+
+Limites do adaptador: só texto, botões, listas e localização são lidos (áudio e imagem ficam sem resposta); falha de envio não é repetida; o aviso de despacho sai na próxima mensagem do cliente. Os clientes do mock são fictícios, então o seu telefone entra como cliente novo.
 
 | Comando | O que faz |
 |---------|-----------|

@@ -42,15 +42,16 @@ describe('validateEnv', () => {
     );
   });
 
-  it('exige as três variáveis do WhatsApp juntas', () => {
+  it('exige as quatro variáveis do WhatsApp juntas', () => {
     expect(() => validateEnv({ WHATSAPP_TOKEN: 't' })).toThrow(
-      /WHATSAPP_PHONE_NUMBER_ID[\s\S]*WHATSAPP_VERIFY_TOKEN/,
+      /WHATSAPP_PHONE_NUMBER_ID[\s\S]*WHATSAPP_VERIFY_TOKEN[\s\S]*WHATSAPP_APP_SECRET/,
     );
     expect(() =>
       validateEnv({
         WHATSAPP_TOKEN: 't',
         WHATSAPP_PHONE_NUMBER_ID: 'id',
         WHATSAPP_VERIFY_TOKEN: 'v',
+        WHATSAPP_APP_SECRET: 's',
       }),
     ).not.toThrow();
   });
