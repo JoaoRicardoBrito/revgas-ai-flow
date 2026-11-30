@@ -232,8 +232,9 @@ export const SCENARIOS: Scenario[] = [
       const product = c.phrase('product');
       await c.say(product.text, product.x);
       await c.say('não sei o nome da rua, me mudei faz pouco tempo', {
-        intent: 'other',
+        intent: 'unknown_address',
       });
+      c.questionAnswered = /localização/.test(c.lastText);
       if (c.step !== 'collecting') return;
       await c.shareLocation();
       c.idle(env.rng.between(40, 120)); // Pergunta ao vizinho.
@@ -249,10 +250,11 @@ export const SCENARIOS: Scenario[] = [
     expected: ['atendente'],
     async run(c) {
       await c.say('quero um gás de 13', { productSizeKg: 13 });
-      await c.say('não sei o endereço', { intent: 'other' });
+      await c.say('não sei o endereço', { intent: 'unknown_address' });
+      c.questionAnswered = /localização/.test(c.lastText);
       if (c.step === 'collecting') {
         await c.say('não sei mesmo, é perto do mercadinho', {
-          intent: 'order',
+          intent: 'unknown_address',
           address: {
             street: null,
             number: null,

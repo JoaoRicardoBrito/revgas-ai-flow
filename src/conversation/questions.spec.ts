@@ -9,6 +9,7 @@ import { runTurn } from './state-machine.js';
 import { fakeRevgas, said, tapped } from './testing.js';
 
 const NEW_PHONE = '5586988880000';
+const POINT = { latitude: -5.09, longitude: -42.8 };
 
 function setup(options: { contact?: string; deliveryEstimate?: string } = {}) {
   const { revgas, catalog } = fakeRevgas();
@@ -109,6 +110,76 @@ describe('perguntas de prazo, modelos e preço', () => {
     expect(twice.step).toBe('collecting');
     expect(twice.events).toEqual([]);
     expect(text(twice)).not.toMatch(/Não entendi|só atendo/);
+  });
+
+  it('"não sei o endereço": pede a localização, sem "só atendo gás"', async () => {
+    const { ctx, start } = setup({ contact: NEW_PHONE });
+    const collecting = await runTurn(start, said({ productSizeKg: 13 }), ctx);
+    const result = await runTurn(
+      collecting,
+      said({ intent: 'unknown_address' }),
+      ctx,
+    );
+    expect(result.step).toBe('collecting');
+    expect(text(result)).toMatch(/^Sem problema! Mande a sua localização/);
+    expect(text(result)).not.toMatch(/só atendo|Não entendi/);
+    expect(result.draft.addressUnknown).toBe(true);
+    expect(result.draft.item?.description).toBe('GLP 13KG');
+  });
+
+  it('não sabe o endereço e já mandou a localização: atendente', async () => {
+    const { ctx, start } = setup({ contact: NEW_PHONE });
+    const collecting = await runTurn(start, said({ productSizeKg: 13 }), ctx);
+    const located = await runTurn(
+      collecting,
+      {
+        ...tapped(''),
+        intent: 'change_address',
+        button: null,
+        location: POINT,
+      },
+      ctx,
+    );
+    expect(located.draft.pendingLocation).toEqual(POINT);
+    const result = await runTurn(
+      located,
+      said({ intent: 'unknown_address' }),
+      ctx,
+    );
+    expect(result.step).toBe('closed');
+    expect(result.events).toEqual([
+      { type: 'handoff', reason: 'cliente não sabe o endereço' },
+    ]);
+    expect(text(result)).toMatch(/já recebe a sua localização/);
+  });
+
+  it('repete que não sabe o endereço, sem localização: atendente', async () => {
+    const { ctx, start } = setup({ contact: NEW_PHONE });
+    const first = await runTurn(
+      start,
+      said({ intent: 'unknown_address', productSizeKg: 13 }),
+      ctx,
+    );
+    expect(text(first)).toMatch(/^Sem problema! Mande a sua localização/);
+    const second = await runTurn(
+      first,
+      said({ intent: 'unknown_address' }),
+      ctx,
+    );
+    expect(second.events).toEqual([
+      { type: 'handoff', reason: 'cliente não sabe o endereço' },
+    ]);
+  });
+
+  it('recorrente com endereço salvo: "não sei o endereço" não pede localização', async () => {
+    const { ctx, start } = setup();
+    const result = await runTurn(
+      start,
+      said({ intent: 'unknown_address' }),
+      ctx,
+    );
+    expect(result.step).toBe('confirming');
+    expect(text(result)).not.toMatch(/localização/);
   });
 
   it('depois da venda: responde o prazo e mostra as opções do pedido', async () => {

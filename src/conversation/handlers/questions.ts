@@ -1,7 +1,8 @@
 /**
  * Perguntas do cliente no meio do pedido: prazo de entrega, quais botijões
  * existem e preço. O bot responde e volta para onde a conversa estava, sem
- * perder o que já foi dito e sem contar como "não entendi".
+ * perder o que já foi dito e sem contar como "não entendi". Também trata o
+ * "não sei o endereço", que pede a localização.
  *
  * Preço e modelos vêm do catálogo (API + tabela de preços), nunca do LLM.
  * O prazo é regra da revenda (DELIVERY_ESTIMATE): sem ele, o bot não promete.
@@ -13,9 +14,9 @@ import type {
   Signal,
   TurnOutcome,
 } from '../conversation.types.js';
-import { money } from '../draft.js';
-import { currentQuestion, nothingExtracted } from './degraded.js';
-import { loadOffer, outcome, type TurnContext } from './handler.js';
+import { missingFields, money } from '../draft.js';
+import { currentQuestion, HUMAN_BUTTON, nothingExtracted } from './degraded.js';
+import { handoff, loadOffer, outcome, type TurnContext } from './handler.js';
 
 /** Prazo usado no modo mock quando DELIVERY_ESTIMATE não está definido. */
 export const DEMO_DELIVERY_ESTIMATE = '30 a 50 minutos';
@@ -75,6 +76,67 @@ export async function answerQuestion(
   const next = await currentQuestion(state, ctx);
   return outcome(state.step, state.draft, [
     next.text ? { ...next, text: `${answer}\n${next.text}` } : { text: answer },
+  ]);
+}
+
+export const ASK_LOCATION =
+  'Sem problema! Mande a sua localização pelo WhatsApp (no clipe, opção "Localização") que eu guardo o ponto para o entregador.';
+
+/**
+ * "Não sei o endereço" (antes da venda). Pede a localização em vez de
+ * tratar como fora do assunto. Se o cliente já mandou a localização ou
+ * repete que não sabe, passa para o atendente, que recebe o que já foi
+ * dito (e o ponto no mapa) e combina a entrega.
+ */
+export async function answerUnknownAddress(
+  state: SessionState,
+  signal: Signal,
+  ctx: TurnContext,
+  run: (signal: Signal) => Promise<TurnOutcome>,
+): Promise<TurnOutcome> {
+  const { draft } = state;
+  if (draft.pendingLocation || draft.addressUnknown) {
+    return {
+      ...handoff(draft, 'cliente não sabe o endereço'),
+      replies: [
+        {
+          text: draft.pendingLocation
+            ? 'Sem problema. Vou te passar para um atendente, que já recebe a sua localização e combina a entrega com você.'
+            : 'Sem problema. Vou te passar para um atendente, que combina a entrega com você. Ele já recebe o que você me disse.',
+        },
+      ],
+    };
+  }
+
+  const hasData =
+    signal.extraction !== null && !nothingExtracted(signal.extraction);
+  if (state.step === 'identifying' || hasData) {
+    const result = await run({
+      ...signal,
+      intent: hasData ? 'order' : 'greeting',
+    });
+    // Recorrente: o endereço de sempre já veio do cadastro.
+    if (!missingFields(result.draft).includes('address')) return result;
+    const [first, ...rest] = result.replies;
+    return {
+      ...result,
+      draft: { ...result.draft, addressUnknown: true },
+      replies: first
+        ? [{ ...first, text: `${ASK_LOCATION}\n${first.text}` }, ...rest]
+        : [{ text: ASK_LOCATION }],
+    };
+  }
+
+  const marked = { ...draft, addressUnknown: true };
+  // Falta outra coisa antes do endereço (ex.: o produto): pergunta também.
+  if (missingFields(draft)[0] !== 'address') {
+    const next = await currentQuestion(state, ctx);
+    return outcome(state.step, marked, [
+      { ...next, text: `${ASK_LOCATION}\n${next.text}` },
+    ]);
+  }
+  return outcome(state.step, { ...marked, expecting: 'address' }, [
+    { text: ASK_LOCATION, buttons: [HUMAN_BUTTON] },
   ]);
 }
 

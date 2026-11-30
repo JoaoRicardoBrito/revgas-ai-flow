@@ -25,7 +25,11 @@ import {
   type TurnContext,
 } from './handlers/handler.js';
 import { identifyingHandler } from './handlers/identifying.handler.js';
-import { answerQuestion, questionOf } from './handlers/questions.js';
+import {
+  answerQuestion,
+  answerUnknownAddress,
+  questionOf,
+} from './handlers/questions.js';
 import { assertTransition } from './transitions.js';
 
 /** Um handler por etapa. */
@@ -73,7 +77,12 @@ export async function runTurn(
       // Texto que não virou dados (LLM fora, áudio, fora do assunto): issue #14.
       const degradation = degradationOf(signal, at.step);
       let raw: TurnOutcome;
-      if (question) {
+      if (
+        signal.intent === 'unknown_address' &&
+        (at.step === 'identifying' || at.step === 'collecting')
+      ) {
+        raw = await answerUnknownAddress(at, signal, ctx, run);
+      } else if (question) {
         raw = await answerQuestion(question, at, signal, ctx, run);
       } else if (degradation) {
         raw = await degradedTurn(current, degradation, ctx, () => run());

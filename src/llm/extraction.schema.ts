@@ -31,6 +31,8 @@ export const INTENTS = [
   'ask_products',
   /** Pergunta o preço (com o peso em productSizeKg, se citou). */
   'ask_price',
+  /** Diz que não sabe o endereço (rua, número ou bairro). */
+  'unknown_address',
   'greeting',
   /** Qualquer outra coisa (inclui pedido fora de gás). */
   'other',

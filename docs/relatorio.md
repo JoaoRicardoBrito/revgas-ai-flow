@@ -164,19 +164,21 @@ A amostra é pequena (20 pedidos, 36 mensagens). Serve como indício, não como 
 
 ## 8. O que a simulação revelou
 
-A simulação encontrou respostas ruins que os testes de unidade não pegavam. As três primeiras já foram corrigidas:
+A simulação encontrou respostas ruins que os testes de unidade não pegavam. As quatro primeiras já foram corrigidas:
 
 | Situação | Antes | Depois da correção |
 |---|---|---|
 | "Quanto tempo demora a entrega?" | "Eu só atendo pedidos de gás de cozinha" (0 de 6 respondidas) | "A entrega costuma levar 30 a 50 minutos depois que o pedido é confirmado." e segue o pedido (6 de 6) |
 | "Quais botijões vocês têm?" | Modelos só nos botões; o texto dizia "só atendo pedidos de gás" | "Temos GLP 13KG por R$ 120,00, GLP 20KG por R$ 180,00 e GLP 45KG por R$ 420,00." (4 de 4) |
 | "Quanto tá o gás de 13?" | Colocava o P13 no pedido sem dizer o preço (0 de 4) | "O GLP 13KG está R$ 120,00." e já usa o P13 no pedido (4 de 4) |
-| "Não sei o nome da rua" | Responde "só atendo pedidos de gás" antes de pedir a localização | **Ainda falta:** pedir a localização direto |
+| "Não sei o nome da rua" | Respondia "só atendo pedidos de gás" antes de pedir a localização | "Sem problema! Mande a sua localização pelo WhatsApp..." (7 de 7). Se já mandou ou repete que não sabe, atendente, que recebe o ponto no mapa (5 de 5) |
 | Pede um produto que acabou, sendo recorrente | Avisa e oferece o pedido de sempre | Funciona; poderia oferecer outro tamanho |
 
 **Causa e correção das perguntas:** o bot não tinha intenção para pergunta, então tratava como assunto fora de gás. Agora o LLM reconhece três perguntas (prazo, modelos e preço). O bot responde e volta para onde a conversa estava, sem perder o que já foi dito. Modelos e preço vêm do catálogo da revenda, nunca do LLM. O prazo vem da configuração da revenda (`DELIVERY_ESTIMATE`); sem ele, o bot não promete prazo.
 
-**Com o Groq real,** as frases de pergunta dos cenários e alguns controles foram classificados certo em 12 de 12, inclusive "demora muito a entrega hoje?", que antes virava reclamação. Uma reclamação de verdade ("pedi faz 2 horas e até agora nada") continua indo ao atendente.
+**Endereço desconhecido:** "não sei o endereço" virou uma intenção própria. O bot pede a localização do WhatsApp; com ela, o entregador tem o ponto no mapa. Se o cliente ainda não souber a rua e o número, o atendente assume com a localização em mãos.
+
+**Com o Groq real,** as frases de pergunta e de "não sei o endereço" dos cenários foram classificadas certo em todas as tentativas, inclusive "demora muito a entrega hoje?", que antes virava reclamação. Uma reclamação de verdade ("pedi faz 2 horas e até agora nada") continua indo ao atendente.
 
 ## 9. Segurança e dados
 
@@ -191,7 +193,7 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 **Pronto:**
 
 - Conversa completa para cliente recorrente e novo, com alteração, cancelamento, troco, falta de estoque, pagamento recusado e atendente.
-- Respostas para perguntas de prazo, modelos e preço no meio do pedido.
+- Respostas para perguntas de prazo, modelos e preço no meio do pedido, e pedido de localização para quem não sabe o endereço.
 - Integração com a API da RevGás (leitura real testada; vendas na revenda de teste).
 - Simulador de chat com cronômetro, painel de tempo e Pix de demonstração.
 - Painel do atendente, canal WhatsApp opcional, métricas por pedido.
@@ -200,7 +202,7 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 
 **Falta:**
 
-- Pedir a localização direto quando o cliente não sabe o endereço ([seção 8](#8-o-que-a-simulação-revelou)).
+- Botão de localização no simulador web (hoje só o WhatsApp manda localização).
 - Mostrar o pagamento recusado na demonstração ao vivo (hoje só aparece na simulação em lote).
 - Rotina de exclusão automática de conversas antigas.
 - Piloto com clientes reais para medir o tempo de verdade.

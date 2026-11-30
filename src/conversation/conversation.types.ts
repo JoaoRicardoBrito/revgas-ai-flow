@@ -110,6 +110,11 @@ export const draftSchema = z.object({
     .nullable()
     .default(null),
   /**
+   * O cliente já disse que não sabe o endereço e recebeu o pedido de
+   * localização. Na segunda vez, atendente.
+   */
+  addressUnknown: z.boolean().default(false),
+  /**
    * Alteração proposta numa venda já criada, esperando o "Confirmar
    * alteração" (PRD 6.1).
    */
