@@ -129,6 +129,28 @@ export class ConversationStore {
     });
   }
 
+  /**
+   * Desfaz o registro de uma mensagem cujo turno falhou: o reenvio do canal
+   * passa a ser processado em vez de ignorado como duplicado. Desconta o
+   * turno que `recordInbound` contou.
+   */
+  async forgetInbound(
+    messageId: string,
+    conversationId: string,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(messages)
+        .where(eq(messages.id, messageId))
+        .returning({ id: messages.id });
+      if (deleted.length === 0) return;
+      await tx
+        .update(orderMetrics)
+        .set({ turns: sql`GREATEST(${orderMetrics.turns} - 1, 0)` })
+        .where(beforeSale(conversationId));
+    });
+  }
+
   async recordOutbound(
     conversationId: string,
     body: string,

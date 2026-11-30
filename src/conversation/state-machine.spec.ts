@@ -7,13 +7,7 @@ import {
   runTurn,
   signalFromButton,
 } from './state-machine.js';
-import {
-  fakeRevgas,
-  fullAddress,
-  NOT_UNDERSTOOD,
-  said,
-  tapped,
-} from './testing.js';
+import { fakeRevgas, fullAddress, said, tapped } from './testing.js';
 import { IllegalTransitionError } from './transitions.js';
 
 const RECURRING = SEED.recurringCustomer.phone;
@@ -209,12 +203,12 @@ describe('confirmação', () => {
 
   it('RevGás fora numa consulta: mantém etapa e rascunho e oferece atendente', async () => {
     const { fake, ctx, summary } = await atSummary();
-    fake.failNext(1, 500, { method: 'GET', path: '/products' });
+    fake.failNext(2, 500, { method: 'GET', path: '/products' });
 
     const result = await runTurn(summary, tapped('confirm'), ctx);
 
     expect(result.step).toBe('confirming');
-    expect(result.draft).toEqual(summary.draft);
+    expect(result.draft).toEqual({ ...summary.draft, apiFailures: 1 });
     expect(result.replies[0]?.buttons).toEqual([
       { id: 'human', label: 'Falar com atendente' },
     ]);
@@ -323,12 +317,12 @@ describe('regras de qualquer etapa', () => {
     const { ctx, start } = setup();
     const asking = await runTurn(start, said({ intent: 'greeting' }), ctx);
 
-    const once = await runTurn(asking, NOT_UNDERSTOOD, ctx);
+    const once = await runTurn(asking, said({}), ctx);
     expect(once.step).toBe('collecting');
     expect(once.replies[0]?.text).toMatch(/^Não entendi\./);
     expect(once.replies[0]?.buttons?.length).toBeGreaterThan(0);
 
-    const twice = await runTurn(once, NOT_UNDERSTOOD, ctx);
+    const twice = await runTurn(once, said({}), ctx);
     expect(twice.step).toBe('closed');
     expect(twice.events[0]).toMatchObject({ type: 'handoff' });
   });
@@ -336,7 +330,7 @@ describe('regras de qualquer etapa', () => {
   it('entender de novo zera a contagem', async () => {
     const { ctx, start } = setup();
     const asking = await runTurn(start, said({ intent: 'greeting' }), ctx);
-    const once = await runTurn(asking, NOT_UNDERSTOOD, ctx);
+    const once = await runTurn(asking, said({}), ctx);
 
     const understood = await runTurn(once, said({ productSizeKg: 13 }), ctx);
 

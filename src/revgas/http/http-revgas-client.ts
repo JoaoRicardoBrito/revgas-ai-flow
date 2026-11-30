@@ -34,6 +34,14 @@ export interface HttpRevgasClientOptions {
   timeoutMs?: number;
   /** Tentativas extras após 429. */
   maxRateLimitRetries?: number;
+  /**
+   * Tentativas extras de consulta (GET) após falha de rede ou 5xx. Escrita
+   * nunca se repete sozinha: repetir um POST pode duplicar a venda.
+   * Timeout também não: já esperou o bastante.
+   */
+  maxReadRetries?: number;
+  /** Pausa antes de repetir uma consulta. */
+  readRetryDelayMs?: number;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -55,6 +63,8 @@ export class HttpRevgasClient implements RevgasClient {
   private readonly minIntervalMs: number;
   private readonly timeoutMs: number;
   private readonly maxRateLimitRetries: number;
+  private readonly maxReadRetries: number;
+  private readonly readRetryDelayMs: number;
   private readonly now: () => Date;
   private readonly sleep: (ms: number) => Promise<void>;
   private queue: Promise<unknown> = Promise.resolve();
@@ -66,6 +76,8 @@ export class HttpRevgasClient implements RevgasClient {
     this.minIntervalMs = options.minIntervalMs ?? 1000;
     this.timeoutMs = options.timeoutMs ?? 10_000;
     this.maxRateLimitRetries = options.maxRateLimitRetries ?? 2;
+    this.maxReadRetries = options.maxReadRetries ?? 1;
+    this.readRetryDelayMs = options.readRetryDelayMs ?? 300;
     this.now = options.now ?? (() => new Date());
     this.sleep = options.sleep ?? defaultSleep;
   }
@@ -264,9 +276,32 @@ export class HttpRevgasClient implements RevgasClient {
     opts: { query?: Query; body?: unknown } = {},
   ): Promise<z.infer<T>> {
     // Fila única: garante o intervalo mínimo entre requisições.
-    const run = this.queue.then(() => this.send(method, path, schema, opts));
+    const run = this.queue.then(() =>
+      this.sendWithRetry(method, path, schema, opts),
+    );
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /** Consultas repetem em falha passageira; escritas, nunca. */
+  private async sendWithRetry<T extends z.ZodType>(
+    method: Method,
+    path: string,
+    schema: T,
+    opts: { query?: Query; body?: unknown },
+  ): Promise<z.infer<T>> {
+    const retries = method === 'GET' ? this.maxReadRetries : 0;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.send(method, path, schema, opts);
+      } catch (error) {
+        const transient =
+          error instanceof RevgasError &&
+          (error.code === 'server' || error.code === 'network');
+        if (!transient || attempt >= retries) throw error;
+        await this.sleep(this.readRetryDelayMs);
+      }
+    }
   }
 
   private async send<T extends z.ZodType>(
@@ -403,6 +438,9 @@ function toSale(dto: SaleDto): Sale {
     customerId: dto.customer_id ?? null,
     delivererId: dto.deliverer_id ?? null,
     deliveredAt: dto.delivered_at ?? null,
+    createdAt:
+      (dto.logs?.find((l) => l.status === 'OPEN') ?? dto.logs?.[0])
+        ?.created_at ?? null,
     address: dto.location
       ? {
           street: dto.location,

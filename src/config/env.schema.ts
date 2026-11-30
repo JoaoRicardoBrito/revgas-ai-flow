@@ -68,6 +68,13 @@ export const envSchema = z
       .string()
       .refine(isValidTimeZone, { message: 'fuso horário desconhecido' })
       .default('America/Fortaleza'),
+    /** Pedido igual em até N minutos pede confirmação. 0 desliga. */
+    DUPLICATE_ORDER_WINDOW_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1440)
+      .default(10),
     /** Cache de produtos e formas de pagamento, em segundos. */
     CATALOG_CACHE_SECONDS: z.coerce
       .number()

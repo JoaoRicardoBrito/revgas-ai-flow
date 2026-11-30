@@ -169,6 +169,7 @@ export function writeContract(target: ContractTarget, fx: WriteFixtures): void {
 
       expect(sale?.customerId).toBe(fx.recurringCustomerId);
       expect(sale?.items.length).toBeGreaterThan(0);
+      expect(sale?.createdAt).toEqual(expect.any(String));
     });
 
     it('lista as vendas recentes da mais nova para a mais antiga', async () => {
@@ -207,6 +208,7 @@ export function writeContract(target: ContractTarget, fx: WriteFixtures): void {
 
       const created = await client.createSale(input);
       expect(created.status).toBe('OPEN');
+      expect(Date.parse(created.createdAt ?? '')).not.toBeNaN();
       expect(created.total).toBe(221);
       expect(created.items).toEqual([
         expect.objectContaining({

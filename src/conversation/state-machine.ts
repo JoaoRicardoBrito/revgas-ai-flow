@@ -2,6 +2,7 @@ import { describeHours, isOpen } from '../attendant/business-hours.js';
 import type { ExtractionResult } from '../llm/message-extractor.js';
 import { RevgasError } from '../revgas/revgas.errors.js';
 import type {
+  MediaKind,
   Reply,
   SessionState,
   Signal,
@@ -15,6 +16,7 @@ import {
   saleCreatedHandler,
 } from './handlers/after-sale.handlers.js';
 import { collectingHandler } from './handlers/collecting.handler.js';
+import { degradationOf, degradedTurn } from './handlers/degraded.js';
 import { confirmingHandler } from './handlers/confirming.handler.js';
 import {
   handoff,
@@ -63,14 +65,17 @@ export async function runTurn(
       }
       current = synced.state;
       assertTransition(state.step, current.step);
-      result = resetMisunderstandings(
-        current,
-        await handlers[current.step](current, signal, ctx),
-      );
+      const run = () => handlers[current.step](current, signal, ctx);
+      // Texto que não virou dados (LLM fora, áudio, fora do assunto): issue #14.
+      const degradation = degradationOf(signal, current.step);
+      const raw = degradation
+        ? await degradedTurn(current, degradation, ctx, run)
+        : await run();
+      result = clearApiFailures(resetMisunderstandings(current, raw));
     } catch (error) {
       if (!(error instanceof RevgasError)) throw error;
       // RevGás fora: não perde a conversa nem o rascunho (PRD seção 7).
-      result = outcome(state.step, state.draft, [SYSTEM_UNAVAILABLE]);
+      result = revgasDown(state);
       current = state;
     }
   }
@@ -78,6 +83,37 @@ export async function runTurn(
   assertTransition(current.step, result.step);
   const replies = afterHoursReplies(result, ctx) ?? result.replies;
   return { ...result, replies: replies.map(present) };
+}
+
+/** Falhas seguidas da RevGás até passar para o atendente. */
+export const MAX_API_FAILURES = 2;
+
+/**
+ * A RevGás não respondeu: avisa, guarda o rascunho e deixa tentar de novo.
+ * Na segunda falha seguida, a conversa vai para o atendente, que já recebe
+ * o que o cliente pediu.
+ */
+function revgasDown(state: SessionState): TurnOutcome {
+  const failures = state.draft.apiFailures + 1;
+  if (failures >= MAX_API_FAILURES) {
+    return {
+      ...handoff({ ...state.draft, apiFailures: 0 }, 'RevGás indisponível'),
+      replies: [
+        {
+          text: 'O sistema da revenda está instável agora. Vou te passar para um atendente, que já recebe o que você pediu.',
+        },
+      ],
+    };
+  }
+  return outcome(state.step, { ...state.draft, apiFailures: failures }, [
+    SYSTEM_UNAVAILABLE,
+  ]);
+}
+
+/** Um turno que deu certo zera a contagem de falhas da RevGás. */
+function clearApiFailures(result: TurnOutcome): TurnOutcome {
+  if (result.draft.apiFailures === 0) return result;
+  return { ...result, draft: { ...result.draft, apiFailures: 0 } };
 }
 
 /** As falhas de entendimento só contam quando são seguidas. */
@@ -176,7 +212,7 @@ export function present(reply: Reply): Reply {
 }
 
 export const SYSTEM_UNAVAILABLE = {
-  text: 'Tive um problema para falar com o sistema da revenda. Pode repetir em instantes? Se preferir, chamo um atendente.',
+  text: 'Tive um problema para falar com o sistema da revenda. Seu pedido está guardado: pode mandar de novo em instantes? Se preferir, chamo um atendente.',
   buttons: [{ id: 'human', label: 'Falar com atendente' }],
 };
 
@@ -200,6 +236,9 @@ const BUTTON_INTENTS: Readonly<Record<string, Signal['intent']>> = {
   address: 'change_address',
   'save_address:yes': 'confirm',
   'save_address:no': 'deny',
+  'duplicate:yes': 'confirm',
+  'duplicate:no': 'deny',
+  'sale_menu:product': 'change_product',
   'cancel_motive:keep': 'deny',
   'sale_change:confirm': 'confirm',
   'sale_change:keep': 'deny',
@@ -211,6 +250,19 @@ const BUTTON_INTENTS: Readonly<Record<string, Signal['intent']>> = {
  */
 const ASKS_FOR_HUMAN =
   /\batendente\b|\bfalar com (um |uma )?(pessoa|humano|algu[eé]m)/i;
+
+/** Áudio, imagem etc.: o bot não lê, pede texto ou botões (issue #14). */
+export function signalFromMedia(media: MediaKind): Signal {
+  return {
+    intent: 'unknown',
+    extraction: null,
+    button: null,
+    llmUnavailable: false,
+    text: null,
+    location: null,
+    media,
+  };
+}
 
 /** Toque em botão: vira intenção direto, sem passar pelo LLM. */
 export function signalFromButton(buttonId: string): Signal {

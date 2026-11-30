@@ -84,15 +84,29 @@ O estado real do pedido está na RevGás: quem despacha e entrega é a revenda. 
 
 Se a revenda despacha entre a pergunta do motivo e a resposta, o bot não cancela: a etapa muda e o pedido pendente é descartado.
 
+## Duplicados e falhas (issue #14)
+
+| Situação | O que o bot faz |
+|----------|-----------------|
+| Reenvio do webhook | A mensagem com o mesmo ID não é processada de novo nem cria segunda venda. Se o turno **falhou** depois de gravar a mensagem, o registro é desfeito, para o reenvio ser processado em vez de descartado |
+| Pedido idêntico em poucos minutos | No Confirmar, o código consulta as vendas recentes do cliente na RevGás. Igual = mesmo produto, quantidade e endereço, não cancelada, dentro de `DUPLICATE_ORDER_WINDOW_MINUTES` (padrão 10; 0 desliga). Pergunta "Quer fazer outro igual?"; "Não, só esse" não cria nada e registra o motivo. Isso também pega a venda criada cujo turno falhou ao gravar |
+| RevGás fora do ar | Consulta (GET) repete uma vez em falha de rede ou 5xx; escrita nunca (repetir um POST pode duplicar a venda) e timeout também não. Se falhar, avisa que o pedido está guardado. Na segunda falha seguida, atendente |
+| Groq fora do ar ou no limite | O pedido segue em botões e **não** conta como "não entendi": o cliente não tem culpa. Após um 429, o Groq nem é chamado até o `retry-after`. Campos que só texto resolve (endereço, nome) levam ao atendente |
+| Áudio, imagem, vídeo, arquivo, figurinha | Não chama o LLM. Pede texto ou botões e repete a pergunta. Com legenda, vale a legenda. Na segunda mídia seguida, atendente |
+| Fora do assunto (até a venda) | Diz que só atende gás de cozinha e repete a pergunta com o atendente. Na segunda vez seguida, atendente |
+
+Depois da venda, "obrigado" e afins seguem com a resposta de status de cada etapa, sem o aviso de fora do assunto.
+
+**Limite conhecido:** gravar o estado da conversa e os eventos (venda, atendente) não é uma única transação. Se o banco cair no meio, o reenvio é reprocessado e o pedido idêntico evita a venda em dobro, mas as métricas daquele turno podem ficar incompletas.
+
 ## Regras de qualquer etapa
 
 - **Atendente:** pedir atendente encerra com passagem (handoff). Depois disso o bot só registra as mensagens, sem responder, até a sessão expirar. Sem LLM, o código reconhece "atendente" e "falar com uma pessoa".
-- **Passagem automática (issue #13):** duas falhas de entendimento seguidas, reclamação, segunda recusa de pagamento e cancelamento após o despacho.
+- **Passagem automática (issues #13 e #14):** duas falhas de entendimento seguidas, reclamação, segunda recusa de pagamento, cancelamento após o despacho, duas falhas seguidas da RevGás, duas mídias seguidas e dois assuntos fora de gás seguidos.
 - **Fora do horário (issue #13):** com `BUSINESS_HOURS` (e `BUSINESS_DAYS`, `BUSINESS_TIMEZONE`), o bot informa o horário e registra o pedido de atendimento. Feriados não são tratados.
 - **Tela do atendente (issue #13):** `http://localhost:3000/attendant` mostra motivo, dados coletados e conversa das últimas 20 passagens. É demonstração sem login: só em modo mock e só na própria máquina.
 - **Não entendeu:** repete a pergunta com botões; na segunda vez seguida, passa para o atendente.
-- **RevGás fora do ar:** mantém etapa e rascunho e oferece atendente. Falha só no `POST /sales` mantém o resumo para tentar de novo.
-- **LLM fora do ar ou no limite:** o turno segue como "não entendeu", com botões.
+- **RevGás fora do ar, LLM fora do ar, áudio e fora do assunto:** ver "Duplicados e falhas".
 
 ## Tempo do pedido (issue #15)
 
