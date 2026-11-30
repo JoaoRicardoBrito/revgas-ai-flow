@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Outgoing, Reply } from './api';
 import { OrderTicket } from './OrderTicket';
+import { parsePix } from './pix';
+import { PixCard } from './PixCard';
 import { QuickReplies } from './QuickReplies';
 import { parseTicket } from './ticket';
 
@@ -127,9 +129,12 @@ function Message({
   }
 
   const ticket = parseTicket(reply.text);
+  const pix = ticket ? null : parsePix(reply.text);
   return (
     <div className="msg bot">
-      {ticket ? (
+      {pix ? (
+        <PixCard pix={pix} />
+      ) : ticket ? (
         <>
           {ticket.heading.length > 0 && <p>{ticket.heading.join('\n')}</p>}
           <OrderTicket ticket={ticket} />
