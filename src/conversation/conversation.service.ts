@@ -367,12 +367,12 @@ export function loadState(conversation: Conversation): SessionState {
 }
 
 /**
- * Mensagem que é só o número da casa ("1651", "nº 45", "casa 12B"). Mais
- * que isso (nome, rua) vai para o LLM.
+ * Mensagem que é só o número da casa ("1651", "nº 45", "casa 12B", "o
+ * número da casa é 1651"). Mais que isso (nome, rua) vai para o LLM.
  */
 export function houseNumber(text: string): string | null {
   const match =
-    /^\s*(?:n[º°o]?\.?|n[úu]mero|casa)?\s*(\d{1,5}[a-z]?)\s*\.?\s*$/i.exec(
+    /^\s*(?:(?:o\s+)?(?:n[úu]mero|n[º°o]\.?)(?:\s+da\s+(?:casa|resid[êe]ncia))?|(?:a\s+)?casa)?\s*(?:[ée]|eh|:)?\s*(\d{1,5}[a-z]?)\s*\.?\s*$/i.exec(
       text,
     );
   return match?.[1] ?? null;

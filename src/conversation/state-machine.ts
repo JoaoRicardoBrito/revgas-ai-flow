@@ -77,8 +77,14 @@ export async function runTurn(
       // Texto que não virou dados (LLM fora, áudio, fora do assunto): issue #14.
       const degradation = degradationOf(signal, at.step);
       let raw: TurnOutcome;
-      if (
+      // "Não sei o endereço" só vale se a mensagem não trouxe endereço: o
+      // LLM às vezes marca assim "o número da casa é 1651".
+      const given = signal.extraction?.address;
+      const saysUnknownAddress =
         signal.intent === 'unknown_address' &&
+        !(given?.street || given?.number || given?.neighborhood);
+      if (
+        saysUnknownAddress &&
         (at.step === 'identifying' || at.step === 'collecting')
       ) {
         raw = await answerUnknownAddress(at, signal, ctx, run);

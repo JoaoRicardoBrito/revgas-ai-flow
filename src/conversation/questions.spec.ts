@@ -153,6 +153,74 @@ describe('perguntas de prazo, modelos e preço', () => {
     expect(text(result)).toMatch(/já recebe a sua localização/);
   });
 
+  it('"o número da casa é 1651" depois da localização: monta o endereço, sem atendente', async () => {
+    const { ctx, start } = setup({ contact: NEW_PHONE });
+    const collecting = await runTurn(
+      start,
+      said({ productSizeKg: 13, paymentMethod: 'pix', customerName: 'Carlos' }),
+      ctx,
+    );
+    const located = await runTurn(
+      collecting,
+      {
+        ...tapped(''),
+        intent: 'change_address',
+        button: null,
+        location: POINT,
+        place: { street: 'Rua Angélica', neighborhood: 'Jóquei' },
+      },
+      ctx,
+    );
+    // Como o Groq fez de verdade: marcou "não sei o endereço", mas com o número.
+    const result = await runTurn(
+      located,
+      said({
+        intent: 'unknown_address',
+        address: {
+          street: null,
+          number: '1651',
+          neighborhood: null,
+          complement: null,
+          landmark: null,
+        },
+      }),
+      ctx,
+    );
+    expect(result.events).toEqual([]);
+    expect(result.step).toBe('confirming');
+    expect(result.draft.address).toMatchObject({
+      street: 'Rua Angélica',
+      number: '1651',
+      neighborhood: 'Jóquei',
+    });
+  });
+
+  it('"não sei, é perto do mercadinho" (só referência) continua sendo não saber', async () => {
+    const { ctx, start } = setup({ contact: NEW_PHONE });
+    const first = await runTurn(
+      start,
+      said({ intent: 'unknown_address', productSizeKg: 13 }),
+      ctx,
+    );
+    const second = await runTurn(
+      first,
+      said({
+        intent: 'unknown_address',
+        address: {
+          street: null,
+          number: null,
+          neighborhood: null,
+          complement: null,
+          landmark: 'perto do mercadinho',
+        },
+      }),
+      ctx,
+    );
+    expect(second.events).toEqual([
+      { type: 'handoff', reason: 'cliente não sabe o endereço' },
+    ]);
+  });
+
   it('repete que não sabe o endereço, sem localização: atendente', async () => {
     const { ctx, start } = setup({ contact: NEW_PHONE });
     const first = await runTurn(

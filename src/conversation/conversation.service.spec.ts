@@ -518,6 +518,10 @@ describe('houseNumber', () => {
     ['número 12', '12'],
     ['casa 12B', '12B'],
     [' 300. ', '300'],
+    ['numero da casa é 1651', '1651'],
+    ['o número é 1651', '1651'],
+    ['é 1651', '1651'],
+    ['número da residência: 22', '22'],
   ])('"%s" vira %s', (text, number) => {
     expect(houseNumber(text)).toBe(number);
   });
