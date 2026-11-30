@@ -924,3 +924,13 @@ button:disabled {
   width: 0.95rem;
   height: 0.95rem;
 }
+
+/* Controles do apresentador (issue #20) */
+.demo-controls summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+.demo-controls .keys {
+  margin-top: 0.75rem;
+}

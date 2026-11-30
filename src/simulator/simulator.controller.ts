@@ -7,19 +7,24 @@ import {
   Header,
   HttpCode,
   Inject,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { LocalDemoGuard } from '../attendant/local-demo.guard.js';
+import type { Env } from '../config/env.schema.js';
+import { Catalog } from '../conversation/catalog.js';
 import { ConversationStore } from '../database/conversation.store.js';
 import {
   ConversationService,
   type HandleResult,
 } from '../conversation/conversation.service.js';
 import type { DeliveryStatus } from '../delivery/delivery-timeline.js';
+import { FakeRevgasApi } from '../revgas/fake/fake-revgas-api.js';
 import { SEED } from '../revgas/fake/seed.js';
 import { DeliveryService } from './delivery.service.js';
 
@@ -48,6 +53,13 @@ const messageSchema = z
 
 const resetSchema = z.object({ phone: z.string().regex(/^\d{10,13}$/) });
 
+const scenarioSchema = z.object({
+  scenario: z.enum(['out_of_stock', 'payment_declined', 'normal']),
+});
+
+/** Estoque do P13 no mock, para voltar ao normal. */
+const P13_STOCK = 40;
+
 export interface Profile {
   label: string;
   phone: string;
@@ -65,7 +77,35 @@ export class SimulatorController {
     @Inject(ConversationService) private readonly service: ConversationService,
     @Inject(DeliveryService) private readonly delivery: DeliveryService,
     @Inject(ConversationStore) private readonly store: ConversationStore,
+    @Inject(FakeRevgasApi) private readonly fake: FakeRevgasApi,
+    @Inject(Catalog) private readonly catalog: Catalog,
+    @Inject(ConfigService) private readonly config: ConfigService<Env, true>,
   ) {}
+
+  /** Prepara no mock os casos do roteiro da demo (issue #20). */
+  @Post('scenario')
+  @HttpCode(204)
+  scenario(@Body() body: unknown): void {
+    // Com a API real não há o que simular.
+    if (!this.config.get('REVGAS_USE_MOCK', { infer: true })) {
+      throw new NotFoundException();
+    }
+    const parsed = scenarioSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException('Cenário inválido');
+    const { scenario } = parsed.data;
+    if (scenario === 'payment_declined') {
+      this.fake.clearPaymentDeclines();
+      this.fake.declinePayment();
+      return;
+    }
+    if (scenario === 'normal') this.fake.clearPaymentDeclines();
+    this.fake.setStock(
+      SEED.products.p13,
+      scenario === 'normal' ? P13_STOCK : 0,
+    );
+    // Sem esperar o cache do catálogo vencer.
+    this.catalog.invalidate();
+  }
 
   /** Entrega simulada do pedido desta conversa (motoboy, rota, chegada). */
   @Get('deliveries/:conversationId')

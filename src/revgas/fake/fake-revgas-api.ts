@@ -201,6 +201,10 @@ export class FakeRevgasApi {
     this.declineNextPayments += count;
   }
 
+  clearPaymentDeclines(): void {
+    this.declineNextPayments = 0;
+  }
+
   setStock(productId: number, quantity: number): void {
     this.product(productId).stock_quantity = quantity;
   }

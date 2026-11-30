@@ -5,14 +5,17 @@ import {
   fetchProfiles,
   resetConversation,
   sendMessage,
+  setScenario,
   type DeliveryStatus,
   type Metrics,
   type Outgoing,
   type Profile,
+  type Scenario,
 } from './api';
 import { RotateCcw } from 'lucide-react';
 import { Chat, type Entry } from './Chat';
 import { DeliveryTracking } from './DeliveryTracking';
+import { DemoControls } from './DemoControls';
 import { History } from './History';
 import { ProgressVsToday } from './ProgressVsToday';
 import { StageBreakdown } from './StageBreakdown';
@@ -148,6 +151,19 @@ export function App() {
     } finally {
       setBusy(false);
       refreshMetrics();
+    }
+  }
+
+  async function prepare(scenario: Scenario, done: string) {
+    const to = phone;
+    setBusy(true);
+    try {
+      await setScenario(scenario);
+      append(to, system(done));
+    } catch {
+      append(to, system('Não foi possível preparar o cenário.'));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -301,6 +317,10 @@ export function App() {
           />
           {delivery && <DeliveryTracking delivery={delivery} />}
           <History metrics={metrics} failed={metricsFailed} kinds={kinds} />
+          <DemoControls
+            disabled={busy || !phone}
+            onScenario={(scenario, done) => void prepare(scenario, done)}
+          />
         </div>
       </aside>
     </div>

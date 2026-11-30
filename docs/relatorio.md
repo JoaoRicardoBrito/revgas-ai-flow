@@ -202,7 +202,7 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 
 **Falta:**
 
-- Mostrar o pagamento recusado na demonstração ao vivo (hoje só aparece na simulação em lote).
+- Ensaio cronometrado ([seção 11](#11-roteiro-sugerido-para-a-apresentação)) e slides com os números medidos.
 - Rotina de exclusão automática de conversas antigas.
 - Piloto com clientes reais para medir o tempo de verdade.
 
@@ -210,16 +210,31 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 
 1. **O problema** (1 min): 5 minutos por pedido, atendente repetindo as mesmas perguntas.
 2. **A ideia** (1 min): o LLM só lê, o código decide; preço e estoque vêm do sistema.
-3. **Demonstração ao vivo** (5 min), no simulador com o cronômetro na tela:
+3. **Demonstração ao vivo** (5 min), no simulador com o cronômetro na tela. Os controles ficam em **Roteiro da demo**, embaixo do histórico; antes de repetir um cliente, toque em **Novo pedido**, no topo do chat:
    1. Cliente recorrente: "oi" e confirmar. O cronômetro para em cerca de 15 s. Deixe a entrega correr (cerca de 45 s): o rastreio avança, o mapa mostra o motoboy e o bot anuncia a chegada.
    2. Cliente novo pergunta "quais botijões vocês têm?" e depois manda tudo numa mensagem.
-   3. Sem estoque: pedir 5 de 45 kg.
-   4. Pedir um atendente e mostrar o painel do atendente com o pedido já anotado.
+   3. Sem estoque: **Novo pedido**, **Zerar estoque do P13**, "oi" no cliente recorrente. O bot avisa que está em falta e oferece os outros. Não confirme; toque em **Voltar ao normal**.
+   4. Pagamento recusado: **Novo pedido**, **Recusar próximo pagamento**, "oi", confirmar. Se o bot perguntar se quer outro pedido igual (houve um há menos de 10 min), responda **Sim, outro pedido**. Depois da recusa, escolha **Dinheiro** e confirme.
+   5. Atendente: **Novo pedido**, "oi", escrever "atendente" e abrir o [painel do atendente](http://localhost:3000/attendant), com o pedido já anotado.
 4. **Os números** (2 min): [seção 1](#1-resumo) e a tabela por tipo de cliente.
 5. **O que aprendemos** (1 min): o que a simulação revelou ([seção 8](#8-o-que-a-simulação-revelou)).
 6. **Próximos passos** (1 min): piloto real, WhatsApp em produção, Groq pago ou outro provedor para volume.
 
 **Plano B:** se o Groq estiver no limite, a demonstração do cliente recorrente funciona só com botões. Abrir o painel do Supabase na véspera para o projeto não estar pausado.
+
+Para ensaiar o plano B, apague o valor de `GROQ_API_KEY` no `.env` e reinicie. Os casos 1, 3, 4 e 5 funcionam com botões ("oi" e "atendente" não dependem do LLM). O cliente novo **não** fecha pedido sem o LLM: grave um vídeo dele no ensaio.
+
+### Ensaio cronometrado
+
+Alguém faz o papel do cliente, digitando no ritmo normal. Anote o tempo que o painel mostra.
+
+| Ensaio | Data | Recorrente | Novo | Com recusa | Apresentação inteira | Observações |
+|--------|------|------------|------|------------|----------------------|-------------|
+| 1 | | | | | | |
+| 2 | | | | | | |
+| 3 | | | | | | |
+
+Nos slides, separe o que foi medido no ensaio do que é estimativa da simulação ([seção 6](#6-resultados)).
 
 ## 12. Como reproduzir
 
