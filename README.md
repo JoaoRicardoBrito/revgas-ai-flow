@@ -79,3 +79,18 @@ Limites do adaptador: só texto, botões, listas e localização são lidos (áu
 ## Segurança
 
 Este repositório é público. Não versione chaves, tokens, dados de clientes nem documentação interna da RevGás.
+
+- **Segredos:** chaves ficam só no `.env` (ignorado pelo git; o modelo é o `.env.example`). O CI roda o [gitleaks](https://github.com/gitleaks/gitleaks) no histórico inteiro e falha se achar uma chave. Se uma chave vazar, revogue-a no provedor antes de qualquer outra coisa: apagar o commit não basta.
+- **Chave anterior da RevGás:** foi exposta e precisa ser rotacionada (pergunta 10 de [docs/perguntas-revgas.md](docs/perguntas-revgas.md), issue #1). Até lá, o projeto roda só com o mock (`REVGAS_USE_MOCK=true`).
+- **Dados pessoais:** guardamos o mínimo. CPF só é pedido se a nota fiscal exigir (`CPF_REQUIRED`). Telefone, endereço e texto das mensagens ficam só no banco; não vão para log (`toLogSafe`, logger do Drizzle desligado, erros logam só o tipo).
+- **Terceiros:** o texto do cliente é enviado ao Groq para extrair o pedido. Sem `GROQ_API_KEY`, nada sai e a conversa segue só com botões. Isso precisa constar na política de privacidade antes do uso real.
+
+### Retenção de dados
+
+| Dado | Onde | Quanto tempo |
+|------|------|--------------|
+| Conversa e mensagens (telefone, endereço, texto) | Banco (`conversations`, `messages`) | Enquanto a conversa estiver ativa. A sessão expira após `CONVERSATION_TTL_MINUTES` sem mensagem (padrão 30) e deixa de ser retomada |
+| Métricas do pedido (tempos, turnos, resultado) | Banco (`order_metrics`) | Sem dado do cliente além da ligação com a conversa; mantidas para medir o ganho sobre os 5 minutos de hoje |
+| Demonstração | PGlite em memória (sem `DATABASE_URL`) | Some quando o processo termina |
+
+**Limitação atual:** expirar a sessão não apaga as linhas do banco, e ainda não há rotina de exclusão automática. No Supabase real, o teto deve ser **90 dias** para conversas e mensagens, e a rotina de exclusão precisa existir antes do uso com clientes de verdade ([ADR 0002](docs/adr/0002-banco-de-dados.md)). Um pedido de exclusão do cliente (LGPD) é atendido apagando a conversa, e as mensagens e métricas saem junto (`ON DELETE CASCADE`).
