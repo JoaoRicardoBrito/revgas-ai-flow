@@ -24,7 +24,12 @@ import {
 import { parseCoverage } from './coverage.js';
 import { ConversationService } from './conversation.service.js';
 import { DEMO_DELIVERY_ESTIMATE } from './handlers/questions.js';
-import { NO_GEOCODER, NominatimGeocoder } from '../geo/reverse-geocoder.js';
+import {
+  NO_GEOCODER,
+  NominatimGeocoder,
+  REVERSE_GEOCODER,
+  type ReverseGeocoder,
+} from '../geo/reverse-geocoder.js';
 
 /** Fecha sessões paradas a cada minuto (abandono). */
 @Injectable()
@@ -82,6 +87,17 @@ class SessionExpirer implements OnModuleInit, OnModuleDestroy {
       },
     },
     {
+      // Rua e bairro pela localização (OpenStreetMap). Desligado nos
+      // testes, que não saem para a rede.
+      provide: REVERSE_GEOCODER,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): ReverseGeocoder =>
+        (config.get('REVERSE_GEOCODING', { infer: true }) ??
+        config.get('NODE_ENV', { infer: true }) !== 'test')
+          ? new NominatimGeocoder()
+          : NO_GEOCODER,
+    },
+    {
       provide: ConversationService,
       inject: [
         ConversationStore,
@@ -89,6 +105,7 @@ class SessionExpirer implements OnModuleInit, OnModuleDestroy {
         REVGAS_CLIENT,
         Catalog,
         ConfigService,
+        REVERSE_GEOCODER,
       ],
       useFactory: (
         store: ConversationStore,
@@ -96,6 +113,7 @@ class SessionExpirer implements OnModuleInit, OnModuleDestroy {
         revgas: RevgasClient,
         catalog: Catalog,
         config: ConfigService<Env, true>,
+        geocoder: ReverseGeocoder,
       ) =>
         new ConversationService(store, extractor, revgas, catalog, {
           ttlMs:
@@ -118,13 +136,7 @@ class SessionExpirer implements OnModuleInit, OnModuleDestroy {
             (config.get('REVGAS_USE_MOCK', { infer: true })
               ? DEMO_DELIVERY_ESTIMATE
               : undefined),
-          // Rua e bairro pela localização (OpenStreetMap). Desligado nos
-          // testes, que não saem para a rede.
-          geocoder:
-            (config.get('REVERSE_GEOCODING', { infer: true }) ??
-            config.get('NODE_ENV', { infer: true }) !== 'test')
-              ? new NominatimGeocoder()
-              : NO_GEOCODER,
+          geocoder,
           businessHours: parseBusinessHours({
             hours: config.get('BUSINESS_HOURS', { infer: true }),
             days: config.get('BUSINESS_DAYS', { infer: true }),

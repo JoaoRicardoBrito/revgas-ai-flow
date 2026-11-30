@@ -81,7 +81,7 @@ Limites do adaptador: só texto, botões, listas e localização são lidos (áu
 | Comando | O que faz |
 |---------|-----------|
 | `npm run check` | Formatação, lint, tipos, testes e e2e, na mesma ordem do CI |
-| `npm test` / `npm run test:e2e` | Testes de unidade (`src/**/*.spec.ts`) e e2e (`test/**/*.e2e-spec.ts`) |
+| `npm test` / `npm run test:e2e` | Testes de unidade (`src/**/*.spec.ts`) e e2e (`test/**/*.e2e-spec.ts`). O e2e [`demo-roteiro`](test/demo-roteiro.e2e-spec.ts) roda o roteiro da apresentação inteiro (recorrente com Pix e entrega, cliente novo com localização, perguntas, atendente, cancelamento) contra um mock com as regras da API real: se ele quebrar, a demo quebra |
 | `npm run lint` | oxlint com regras que usam tipos |
 | `npm run format` | Prettier |
 | `npm run build` | Compila a API para `dist/` e a tela para `web/dist/` |

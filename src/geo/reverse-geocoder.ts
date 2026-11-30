@@ -15,6 +15,9 @@ export interface Place {
   postalCode?: string;
 }
 
+/** Token de injeção do geocodificador no Nest (trocável nos testes). */
+export const REVERSE_GEOCODER = Symbol('REVERSE_GEOCODER');
+
 export interface ReverseGeocoder {
   lookup(latitude: number, longitude: number): Promise<Place | null>;
 }
