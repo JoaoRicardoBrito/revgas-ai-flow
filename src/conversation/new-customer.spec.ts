@@ -223,6 +223,33 @@ describe('cadastro e endereço salvos com confirmação', () => {
     expect(fake.customers).toHaveLength(before + 1);
   });
 
+  it('a RevGás recusa a venda duas vezes seguidas: atendente, sem laço', async () => {
+    const { ctx, fake } = setup();
+    const summary = await runTurn(
+      start,
+      said({
+        productSizeKg: 13,
+        address: fullAddress,
+        paymentMethod: 'pix',
+        customerName: 'Ana Teste',
+      }),
+      ctx,
+    );
+    // Como a API real sem endereço de entrega completo: 400.
+    fake.failNext(2, 400, { method: 'POST', path: '/sales' });
+
+    const first = await runTurn(summary, tapped('confirm'), ctx);
+    expect(first.step).toBe('confirming');
+    expect(first.replies[0]?.text).toMatch(/Toque em Confirmar/);
+
+    const second = await runTurn(first, tapped('confirm'), ctx);
+    expect(second.step).toBe('closed');
+    expect(second.events).toEqual([
+      { type: 'handoff', reason: 'RevGás recusou a venda (bad_request)' },
+    ]);
+    expect(second.replies[0]?.text).toMatch(/atendente/);
+  });
+
   it('cliente antigo com endereço novo: oferece salvar e salva ao tocar', async () => {
     const { ctx, fake } = setup(SEED.recurringCustomer.phone);
     const summary = await runTurn(

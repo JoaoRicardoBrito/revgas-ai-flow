@@ -204,6 +204,7 @@ async function createSale(
       {
         ...draft,
         saleId: sale.id,
+        saleFailures: 0,
         pendingAddressSave: newAddress,
         expecting: newAddress ? 'confirmation' : 'anything',
       },
@@ -224,8 +225,23 @@ async function createSale(
     if (error.code === 'payment_declined') {
       return paymentDeclined(draft, payment, offer);
     }
-    // Falha temporária: mantém o resumo para tentar de novo (issue #14).
-    return outcome('confirming', draft, [
+    // Primeira falha: mantém o resumo para tentar de novo (issue #14). Na
+    // segunda seguida, o atendente assume com o pedido já anotado.
+    const saleFailures = draft.saleFailures + 1;
+    if (saleFailures >= MAX_SALE_FAILURES) {
+      return {
+        ...handoff(
+          { ...draft, saleFailures: 0 },
+          `RevGás recusou a venda (${error.code})`,
+        ),
+        replies: [
+          {
+            text: 'Não consegui registrar o pedido no sistema da revenda. Vou te passar para um atendente, que já recebe o seu pedido completo.',
+          },
+        ],
+      };
+    }
+    return outcome('confirming', { ...draft, saleFailures }, [
       {
         text: 'Não consegui registrar o pedido agora. Toque em Confirmar para tentar de novo.',
         buttons: summary(draft, offer.paymentTypes).buttons,
@@ -233,6 +249,9 @@ async function createSale(
     ]);
   }
 }
+
+/** Recusas seguidas da venda até passar para o atendente. */
+export const MAX_SALE_FAILURES = 2;
 
 /**
  * Pagamento recusado (issue #10): a venda não foi criada, então nada é

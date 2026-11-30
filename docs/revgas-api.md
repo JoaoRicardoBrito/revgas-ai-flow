@@ -60,6 +60,7 @@ Diferenças entre a documentação e o que a produção responde. O fake reprodu
 | `GET /establishments` lista as revendas da chave, com `status` (`T` e `A`) | 2580 é a revenda de teste (confirmado em 2026-11-30). Só nela o simulador usa a API real |
 | `POST /customers` sem rua, bairro, cidade ou estado: **422** (`locationModel`, `neighborhoodModel`, `city`, `stateFederation`...) | Cidade e estado vêm da própria revenda (`GET /establishments`, uma vez por processo) quando o endereço não traz |
 | O estado é gravado por extenso (`Piauí`), não como sigla | Usamos o valor que a revenda tem no cadastro dela |
+| `POST /sales` sem cidade e estado: **400** `Delivery address not provided` | A venda também recebe a cidade e o estado da revenda. Se a RevGás recusar a venda duas vezes seguidas, o bot passa para o atendente |
 | `POST /customers` com nome e endereço iguais a um cadastro existente: **422** (`personNameAddressNull`) | Ainda não tratado: vira falha da RevGás e, na segunda, atendente |
 | `PUT /sales/{id}/cancel` responde **204 sem corpo** | Depois do cancelamento, `GET /sales/{id}` traz a venda |
 

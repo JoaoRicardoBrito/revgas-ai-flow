@@ -92,6 +92,12 @@ export const draftSchema = z.object({
   /** Falhas seguidas da RevGás; na segunda, atendente (issue #14). */
   apiFailures: z.number().int().nonnegative().default(0),
   /**
+   * Vendas recusadas seguidas pela RevGás no Confirmar (erro que não é
+   * estoque nem pagamento). Na segunda, atendente: tentar de novo não
+   * resolve.
+   */
+  saleFailures: z.number().int().nonnegative().default(0),
+  /**
    * Pedido idêntico a um feito há pouco (issue #14): esperando o cliente
    * dizer se quer outro igual.
    */
