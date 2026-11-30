@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import {
   fetchMetrics,
   fetchProfiles,
@@ -6,15 +6,31 @@ import {
   type Metrics,
   type Outgoing,
   type Profile,
-  type Reply,
 } from './api';
-import { Flame, Wordmark } from './Brand';
-import { History, Stopwatch } from './TimePanel';
-import { onAnswer, onSend, type OrderTimer } from './timing';
+import { Chat, type Entry } from './Chat';
+import { History } from './History';
+import { ProgressVsToday } from './ProgressVsToday';
+import { StageBreakdown } from './StageBreakdown';
+import { Stopwatch, useElapsed } from './Stopwatch';
+import {
+  markStep,
+  onAnswer,
+  onSend,
+  stageTimes,
+  type OrderTimer,
+  type StepMark,
+} from './timing';
 
-interface Entry {
-  from: 'customer' | 'bot' | 'system';
-  reply: Reply;
+const BASELINE_MS = 5 * 60_000;
+
+/** Rótulo curto do perfil, para caber num chip. */
+function shortLabel(profile: Profile): string {
+  // "Cadastrado, sem pedidos" → "Sem pedidos": o que distingue vem depois.
+  const label = profile.label
+    .replace(/^cliente\s+/i, '')
+    .split(', ')
+    .at(-1);
+  return label ? label.charAt(0).toUpperCase() + label.slice(1) : profile.label;
 }
 
 export function App() {
@@ -22,15 +38,13 @@ export function App() {
   const [phone, setPhone] = useState('');
   /** Uma conversa por telefone: trocar de cliente não apaga a outra. */
   const [chats, setChats] = useState<Record<string, Entry[]>>({});
-  const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [timers, setTimers] = useState<Record<string, OrderTimer>>({});
+  const [marks, setMarks] = useState<Record<string, StepMark[]>>({});
+  const [kinds, setKinds] = useState<Record<string, string>>({});
   const [metrics, setMetrics] = useState<Metrics>();
   const [metricsFailed, setMetricsFailed] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
-
-  const entries = chats[phone] ?? [];
 
   useEffect(() => {
     fetchProfiles().then(
@@ -54,17 +68,15 @@ export function App() {
 
   useEffect(refreshMetrics, []);
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
-  }, [entries.length, phone]);
-
   const append = (to: string, ...added: Entry[]) =>
     setChats((all) => ({ ...all, [to]: [...(all[to] ?? []), ...added] }));
 
   async function send(message: Outgoing, shown: string) {
     const to = phone;
+    const profile = profiles.find((p) => p.phone === to);
     setBusy(true);
     const previous = timers[to];
+    const previousMarks = marks[to] ?? [];
     const sentAt = Date.now();
     const setTimer = (timer: OrderTimer | undefined) =>
       setTimers((all) => {
@@ -73,11 +85,34 @@ export function App() {
         else delete next[to];
         return next;
       });
-    setTimer(onSend(previous, sentAt));
+    const setStepMarks = (list: StepMark[]) =>
+      setMarks((all) => ({ ...all, [to]: list }));
+
+    const started = onSend(previous, sentAt);
+    setTimer(started);
+    const fresh: StepMark[] = [{ step: 'identifying', at: sentAt }];
+    if (started !== previous) setStepMarks(fresh);
     append(to, { from: 'customer', reply: { text: shown } });
+
     try {
       const answer = await sendMessage(to, message);
-      setTimer(onAnswer(previous, answer, sentAt, Date.now()));
+      const now = Date.now();
+      const timer = onAnswer(previous, answer, sentAt, now);
+      setTimer(timer);
+      if (timer !== previous) {
+        const newConversation =
+          previous?.conversationId != null &&
+          previous.conversationId !== answer.conversationId;
+        const base =
+          started !== previous || newConversation ? fresh : previousMarks;
+        setStepMarks(markStep(base, answer.step, now));
+      }
+      if (profile) {
+        setKinds((all) => ({
+          ...all,
+          [answer.conversationId]: shortLabel(profile),
+        }));
+      }
       append(
         to,
         ...answer.replies.map((reply): Entry => ({ from: 'bot', reply })),
@@ -87,6 +122,7 @@ export function App() {
       );
     } catch {
       setTimer(previous);
+      setStepMarks(previousMarks);
       append(to, system('Não foi possível enviar. Tente de novo.'));
     } finally {
       setBusy(false);
@@ -94,106 +130,81 @@ export function App() {
     }
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const typed = text.trim();
-    if (!typed || busy || !phone) return;
-    setText('');
-    void send({ text: typed }, typed);
-  }
-
-  /** Só a última resposta do bot mantém os botões tocáveis. */
-  const lastBot = entries.findLastIndex((e) => e.from === 'bot');
-
   const timer = timers[phone];
   const order = metrics?.orders.find(
     (o) => o.conversationId === timer?.conversationId,
   );
+  const { elapsed, end, phase } = useElapsed(timer, order);
+  const stepMarks = marks[phone] ?? [];
+  const stages = stageTimes(stepMarks, timer?.startedAt ?? 0, end);
+  const baselineMs = metrics?.baselineMs ?? BASELINE_MS;
 
   return (
-    <div className="layout">
-      <main>
-        <header>
-          <div className="brand">
-            <Wordmark />
-            <h1>Simulador de chat</h1>
-          </div>
-          <div className="contact">
-            <span className="avatar">
-              <Flame size={22} />
-            </span>
+    <div className="board">
+      <main className="chat-col">
+        <header className="bar">
+          <div className="shop">
             <strong>Revenda Demonstração</strong>
+            <small>Simulador · RevGás</small>
           </div>
-          <div className="controls">
-            <label>
-              Cliente simulado
-              <select
-                value={phone}
+          <div className="chips" role="group" aria-label="Cliente simulado">
+            {profiles.map((p) => (
+              <button
+                key={p.phone}
+                type="button"
+                className="chip"
+                aria-pressed={p.phone === phone}
+                title={`${p.label} · ${p.phone}`}
                 disabled={busy}
-                onChange={(e) => setPhone(e.target.value)}
+                onClick={() => setPhone(p.phone)}
               >
-                {profiles.map((p) => (
-                  <option key={p.phone} value={p.phone}>
-                    {p.label} · {p.phone}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Stopwatch
-              key={phone}
-              timer={timer}
-              order={order}
-              baselineMs={metrics?.baselineMs}
-            />
+                {shortLabel(p)}
+              </button>
+            ))}
           </div>
         </header>
 
-        <section aria-live="polite">
-          {loadError && (
-            <p className="system">
-              Simulador indisponível. Ele só funciona em modo mock, nesta
-              máquina.
-            </p>
-          )}
-          {!loadError && entries.length === 0 && (
-            <p className="system">Mande um “oi” para começar.</p>
-          )}
-          {entries.map((entry, i) => (
-            <div key={i} className={entry.from}>
-              <p>{entry.reply.text}</p>
-              {i === lastBot && entry.reply.buttons && (
-                <div className={`options ${entry.reply.presentation ?? ''}`}>
-                  {entry.reply.buttons.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void send({ buttonId: b.id }, b.label)}
-                    >
-                      {b.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-          <div ref={end} />
-        </section>
+        <div className="sticky-clock">
+          <Stopwatch key={phone} elapsed={elapsed} phase={phase} compact />
+        </div>
 
-        <form onSubmit={submit}>
-          <input
-            aria-label="Mensagem"
-            placeholder="Mensagem"
-            maxLength={1000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button type="submit" disabled={busy || !phone || !text.trim()}>
-            Enviar
-          </button>
-        </form>
+        <Chat
+          key={phone}
+          entries={chats[phone] ?? []}
+          busy={busy}
+          ready={Boolean(phone)}
+          notice={
+            loadError
+              ? 'Simulador indisponível. Ele só funciona em modo mock, nesta máquina.'
+              : null
+          }
+          onSend={(message, shown) => void send(message, shown)}
+        />
       </main>
-      <History metrics={metrics} failed={metricsFailed} />
+
+      <aside className="time-col" aria-label="Tempo do pedido">
+        <header className="bar">
+          <strong>Tempo do pedido</strong>
+          <small>Meta: abaixo dos 5 min de hoje</small>
+        </header>
+        <div className="time-body">
+          <div className="big-clock">
+            <Stopwatch key={phone} elapsed={elapsed} phase={phase} />
+          </div>
+          <ProgressVsToday
+            elapsed={elapsed}
+            phase={phase}
+            baselineMs={baselineMs}
+          />
+          <StageBreakdown
+            stages={stages}
+            current={
+              phase === 'running' ? (stepMarks.at(-1)?.step ?? null) : null
+            }
+          />
+          <History metrics={metrics} failed={metricsFailed} kinds={kinds} />
+        </div>
+      </aside>
     </div>
   );
 }

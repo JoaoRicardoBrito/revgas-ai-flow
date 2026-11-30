@@ -85,3 +85,76 @@ export function stages(order: {
     { key: 'rest', label: 'Cliente e demais', ms: rest },
   ];
 }
+
+/** Painel de chegadas: `01:12,3` (mm:ss,d). Sempre o mesmo número de dígitos. */
+export function formatClock(ms: number): string {
+  const tenths = Math.max(0, Math.floor(ms / 100));
+  const minutes = Math.min(99, Math.floor(tenths / 600));
+  const seconds = Math.floor((tenths % 600) / 10);
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')},${tenths % 10}`;
+}
+
+/** `−3:12` abaixo de hoje, `+0:12` acima. Sinal de menos tipográfico. */
+export function formatDiff(ms: number, baselineMs: number): string {
+  const diff = Math.round((ms - baselineMs) / 1000);
+  const abs = Math.abs(diff);
+  const sign = diff < 0 ? '−' : '+';
+  return `${sign}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, '0')}`;
+}
+
+/** Quando a conversa entrou em cada etapa, visto pela tela. */
+export interface StepMark {
+  step: string;
+  at: number;
+}
+
+/** Registra a etapa da resposta; repetir a mesma etapa não marca de novo. */
+export function markStep(
+  marks: StepMark[],
+  step: string,
+  at: number,
+): StepMark[] {
+  return marks.at(-1)?.step === step ? marks : [...marks, { step, at }];
+}
+
+const STAGES = [
+  { key: 'identifying', label: 'Identificação' },
+  { key: 'collecting', label: 'Coleta' },
+  { key: 'confirming', label: 'Confirmação' },
+] as const;
+
+const SOLD_STEPS = ['sale_created', 'dispatched', 'delivered'];
+
+export interface StageTime {
+  key: string;
+  label: string;
+  /** Null: a conversa não passou por essa etapa (ainda). */
+  ms: number | null;
+}
+
+/**
+ * Tempo em cada etapa até a venda. `end` é o agora (relógio rodando) ou o
+ * instante em que parou. "Venda criada" traz o tempo total até a venda.
+ */
+export function stageTimes(
+  marks: StepMark[],
+  startedAt: number,
+  end: number,
+): StageTime[] {
+  const soldAt = marks.find((m) => SOLD_STEPS.includes(m.step))?.at ?? null;
+  const limit = soldAt ?? end;
+  const totals = new Map<string, number>();
+  marks.forEach((mark, i) => {
+    if (mark.at >= limit) return;
+    const until = Math.min(marks[i + 1]?.at ?? end, limit);
+    totals.set(mark.step, (totals.get(mark.step) ?? 0) + until - mark.at);
+  });
+  return [
+    ...STAGES.map((s) => ({ ...s, ms: totals.get(s.key) ?? null })),
+    {
+      key: 'sale',
+      label: 'Venda criada',
+      ms: soldAt === null ? null : soldAt - startedAt,
+    },
+  ];
+}
