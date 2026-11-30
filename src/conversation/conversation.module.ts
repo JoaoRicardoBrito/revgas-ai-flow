@@ -23,6 +23,7 @@ import {
 } from './catalog.js';
 import { parseCoverage } from './coverage.js';
 import { ConversationService } from './conversation.service.js';
+import { DEMO_DELIVERY_ESTIMATE } from './handlers/questions.js';
 
 /** Fecha sessões paradas a cada minuto (abandono). */
 @Injectable()
@@ -104,6 +105,12 @@ class SessionExpirer implements OnModuleInit, OnModuleDestroy {
           }),
           // Pix fictício só com a RevGás simulada.
           pixDemo: config.get('REVGAS_USE_MOCK', { infer: true }),
+          // Prazo é regra da revenda: no modo real, só se configurado.
+          deliveryEstimate:
+            config.get('DELIVERY_ESTIMATE', { infer: true }) ??
+            (config.get('REVGAS_USE_MOCK', { infer: true })
+              ? DEMO_DELIVERY_ESTIMATE
+              : undefined),
           businessHours: parseBusinessHours({
             hours: config.get('BUSINESS_HOURS', { infer: true }),
             days: config.get('BUSINESS_DAYS', { infer: true }),

@@ -86,18 +86,21 @@ function noticeOf(d: Degradation): string {
   }
 }
 
-/** A pergunta que a conversa está esperando agora, com os botões dela. */
-async function currentQuestion(
+/**
+ * A pergunta que a conversa está esperando agora, com os botões dela. Com
+ * `d`, ajusta ao motivo (sem LLM, só o que tem botão).
+ */
+export async function currentQuestion(
   state: SessionState,
   ctx: TurnContext,
-  d: Degradation,
+  d?: Degradation,
 ): Promise<Reply> {
   const { draft } = state;
   switch (state.step) {
     case 'collecting': {
       const offer = await loadOffer(ctx);
       const fields = missingFields(draft);
-      if (d.kind === 'llm_down') {
+      if (d?.kind === 'llm_down') {
         // Sem LLM só dá para responder o que tem botão.
         const closed = fields.find((f) => f === 'product' || f === 'payment');
         if (!closed) {

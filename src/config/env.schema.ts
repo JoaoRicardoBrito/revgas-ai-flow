@@ -47,6 +47,11 @@ export const envSchema = z
       .refine((v) => v === undefined || isValidPriceList(v), {
         message: 'use o formato P13:120,P20:180',
       }),
+    /**
+     * Quanto a entrega costuma levar, ex.: "30 a 50 minutos". Vazio: valor
+     * de demonstração no mock; no modo real, o bot não promete prazo.
+     */
+    DELIVERY_ESTIMATE: z.string().trim().min(1).max(60).optional(),
     /** Bairros atendidos, separados por vírgula. Vazio: sem restrição por bairro. */
     COVERAGE_NEIGHBORHOODS: z.string().optional(),
     /** Ponto da loja para o raio de entrega: "latitude,longitude". */

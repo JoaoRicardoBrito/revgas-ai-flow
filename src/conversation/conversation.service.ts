@@ -78,6 +78,8 @@ export interface ConversationServiceOptions {
   clock?: () => number;
   /** Horário do atendimento humano. */
   businessHours?: BusinessHours;
+  /** Quanto a entrega costuma levar (DELIVERY_ESTIMATE). */
+  deliveryEstimate?: string;
 }
 
 /**
@@ -242,6 +244,7 @@ export class ConversationService {
           coverage: this.options.coverage,
           businessHours: this.options.businessHours,
           duplicateWindowMinutes: this.options.duplicateWindowMinutes,
+          deliveryEstimate: this.options.deliveryEstimate,
         },
       }),
     );

@@ -338,7 +338,7 @@ export const SCENARIOS: Scenario[] = [
           'que tamanhos de gás tem?',
           'vocês têm quais modelos de botijão?',
         ]),
-        { intent: 'other' },
+        { intent: 'ask_products' },
       );
       c.questionAnswered =
         /13\s?kg/i.test(c.lastScreen) && /45\s?kg/i.test(c.lastScreen);
@@ -359,7 +359,7 @@ export const SCENARIOS: Scenario[] = [
           'em quanto tempo vocês entregam?',
           'demora muito a entrega hoje?',
         ]),
-        { intent: 'other' },
+        { intent: 'ask_delivery_time' },
       );
       c.questionAnswered = /\bminutos?\b|\bhoras?\b|\bmin\b/i.test(c.lastText);
       await c.fillMissing();
@@ -376,7 +376,7 @@ export const SCENARIOS: Scenario[] = [
       const kg = c.persona.kg;
       await c.say(
         env.rng.pick([`quanto tá o gás de ${kg}?`, `qual o preço do P${kg}?`]),
-        { intent: 'other', productSizeKg: kg },
+        { intent: 'ask_price', productSizeKg: kg },
       );
       c.questionAnswered = /R\$/.test(c.lastScreen);
       await c.fillMissing();

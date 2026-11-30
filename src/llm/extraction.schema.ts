@@ -25,6 +25,12 @@ export const INTENTS = [
   /** Quer falar com uma pessoa. */
   'human',
   'complaint',
+  /** Pergunta quanto tempo a entrega demora. */
+  'ask_delivery_time',
+  /** Pergunta quais botijões a revenda tem. */
+  'ask_products',
+  /** Pergunta o preço (com o peso em productSizeKg, se citou). */
+  'ask_price',
   'greeting',
   /** Qualquer outra coisa (inclui pedido fora de gás). */
   'other',

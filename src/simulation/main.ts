@@ -15,6 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ConversationService } from '../conversation/conversation.service.js';
+import { DEMO_DELIVERY_ESTIMATE } from '../conversation/handlers/questions.js';
 import { fakeRevgas } from '../conversation/testing.js';
 import { ConversationStore } from '../database/conversation.store.js';
 import { connectDatabase } from '../database/database.js';
@@ -68,7 +69,12 @@ async function main(): Promise<void> {
     new MessageExtractor(llm),
     revgas,
     catalog,
-    { ttlMs: TTL_MS, pixDemo: true, duplicateWindowMinutes: 10 },
+    {
+      ttlMs: TTL_MS,
+      pixDemo: true,
+      duplicateWindowMinutes: 10,
+      deliveryEstimate: DEMO_DELIVERY_ESTIMATE,
+    },
   );
   const rng = new Rng(seed);
   const env: SimEnv = {

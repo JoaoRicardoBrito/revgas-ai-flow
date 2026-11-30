@@ -51,6 +51,11 @@ export interface ConversationSettings {
   duplicateWindowMinutes?: number;
   /** Horário do atendimento humano. Sem ele, sempre aberto. */
   businessHours?: BusinessHours;
+  /**
+   * Quanto a entrega costuma levar, ex.: "30 a 50 minutos"
+   * (DELIVERY_ESTIMATE). Sem ele, o bot não promete prazo.
+   */
+  deliveryEstimate?: string;
 }
 
 export type StepHandler = (

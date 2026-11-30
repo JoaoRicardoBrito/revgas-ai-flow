@@ -48,6 +48,7 @@ export const SYSTEM_PROMPT = [
   'productSizeKg: 13 para "P13" ou "botijão de 13"; sem número, null.',
   'productRelative: "maior" = bigger, "menor" = smaller.',
   'intent: repeat_last para "o mesmo de sempre"; human para pedir atendente ou pessoa; complaint para reclamação (atraso, produto errado, cobrança); confirm ou deny para sim ou não; other para pedidos fora de gás.',
+  'Perguntas: ask_delivery_time para quanto tempo a entrega demora (antes do pedido ou sobre a entrega de hoje, sem reclamar de atraso); ask_products para quais botijões ou tamanhos de gás existem; ask_price para preço do gás (com productSizeKg se citou o peso). Pergunta sobre outro produto (água, carvão, fogão) é other.',
 ].join('\n');
 
 export interface MessageExtractorOptions {

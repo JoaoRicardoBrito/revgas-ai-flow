@@ -156,7 +156,7 @@ Rodamos 20 pedidos com o Groq de verdade (`gpt-oss-20b`, plano gratuito). Cada m
 | Intenção que muda o rumo da conversa | 34/36 (94%) |
 
 - **Os dados do pedido saíram 100% certos**, inclusive em mensagens com tudo junto ("um gás de 13, Rua X 45, Centro, troco pra 200, sou Ana").
-- **Os 2 erros foram na mesma frase:** "demora muito a entrega hoje?" foi lida como **reclamação**, e o bot passou ao atendente. Não é grave (o cliente é atendido), mas confirma a lacuna de perguntas da [seção 8](#8-o-que-a-simulação-revelou).
+- **Os 2 erros foram na mesma frase:** "demora muito a entrega hoje?" foi lida como **reclamação**, e o bot passou ao atendente. Isso foi corrigido junto com as perguntas ([seção 8](#8-o-que-a-simulação-revelou)): a frase agora é reconhecida como pergunta de prazo.
 - **O LLM real é mais lento que a estimativa:** 4,2 s por resposta do bot, contra 0,9 s no modo roteirizado. Mesmo assim, a mediana até a venda ficou em **42 s** (86% mais rápido que os 5 min).
 - **O limite do plano gratuito pesa:** a rodada esperou 169 s por limite de uso, que não entram no tempo dos pedidos. Com vários clientes ao mesmo tempo, o plano gratuito não basta para produção.
 
@@ -164,17 +164,19 @@ A amostra é pequena (20 pedidos, 36 mensagens). Serve como indício, não como 
 
 ## 8. O que a simulação revelou
 
-A simulação encontrou respostas ruins que os testes de unidade não pegavam:
+A simulação encontrou respostas ruins que os testes de unidade não pegavam. As três primeiras já foram corrigidas:
 
-| Situação | O que o bot faz hoje | O que deveria fazer |
+| Situação | Antes | Depois da correção |
 |---|---|---|
-| "Quanto tempo demora a entrega?" | Responde "Eu só atendo pedidos de gás de cozinha" (0 de 6 respondidas) | Informar o prazo médio da revenda |
-| "Quais botijões vocês têm?" | Mostra os modelos nos botões, mas o texto diz "só atendo pedidos de gás" | Listar os modelos com preço no texto |
-| "Quanto tá o gás de 13?" | Coloca o P13 no pedido sem dizer o preço (0 de 4) | Informar o preço e perguntar se quer pedir |
-| "Não sei o nome da rua" | Responde "só atendo pedidos de gás" antes de pedir a localização | Pedir a localização direto |
-| Pede um produto que acabou, sendo recorrente | Avisa e oferece o pedido de sempre | Funciona, mas poderia oferecer outro tamanho |
+| "Quanto tempo demora a entrega?" | "Eu só atendo pedidos de gás de cozinha" (0 de 6 respondidas) | "A entrega costuma levar 30 a 50 minutos depois que o pedido é confirmado." e segue o pedido (6 de 6) |
+| "Quais botijões vocês têm?" | Modelos só nos botões; o texto dizia "só atendo pedidos de gás" | "Temos GLP 13KG por R$ 120,00, GLP 20KG por R$ 180,00 e GLP 45KG por R$ 420,00." (4 de 4) |
+| "Quanto tá o gás de 13?" | Colocava o P13 no pedido sem dizer o preço (0 de 4) | "O GLP 13KG está R$ 120,00." e já usa o P13 no pedido (4 de 4) |
+| "Não sei o nome da rua" | Responde "só atendo pedidos de gás" antes de pedir a localização | **Ainda falta:** pedir a localização direto |
+| Pede um produto que acabou, sendo recorrente | Avisa e oferece o pedido de sempre | Funciona; poderia oferecer outro tamanho |
 
-Os quatro primeiros têm a mesma causa: o bot não tem intenção para **pergunta** (prazo, modelos, preço), então trata como assunto fora de gás. É a principal melhoria a fazer antes de um piloto.
+**Causa e correção das perguntas:** o bot não tinha intenção para pergunta, então tratava como assunto fora de gás. Agora o LLM reconhece três perguntas (prazo, modelos e preço). O bot responde e volta para onde a conversa estava, sem perder o que já foi dito. Modelos e preço vêm do catálogo da revenda, nunca do LLM. O prazo vem da configuração da revenda (`DELIVERY_ESTIMATE`); sem ele, o bot não promete prazo.
+
+**Com o Groq real,** as frases de pergunta dos cenários e alguns controles foram classificados certo em 12 de 12, inclusive "demora muito a entrega hoje?", que antes virava reclamação. Uma reclamação de verdade ("pedi faz 2 horas e até agora nada") continua indo ao atendente.
 
 ## 9. Segurança e dados
 
@@ -189,15 +191,16 @@ Os quatro primeiros têm a mesma causa: o bot não tem intenção para **pergunt
 **Pronto:**
 
 - Conversa completa para cliente recorrente e novo, com alteração, cancelamento, troco, falta de estoque, pagamento recusado e atendente.
+- Respostas para perguntas de prazo, modelos e preço no meio do pedido.
 - Integração com a API da RevGás (leitura real testada; vendas na revenda de teste).
 - Simulador de chat com cronômetro, painel de tempo e Pix de demonstração.
 - Painel do atendente, canal WhatsApp opcional, métricas por pedido.
 - Simulação em lote com relatório.
-- Mais de 490 testes automatizados e CI com lint, tipos, testes e verificação de segredos.
+- Mais de 500 testes automatizados e CI com lint, tipos, testes e verificação de segredos.
 
 **Falta:**
 
-- Responder perguntas de prazo, modelos e preço ([seção 8](#8-o-que-a-simulação-revelou)).
+- Pedir a localização direto quando o cliente não sabe o endereço ([seção 8](#8-o-que-a-simulação-revelou)).
 - Mostrar o pagamento recusado na demonstração ao vivo (hoje só aparece na simulação em lote).
 - Rotina de exclusão automática de conversas antigas.
 - Piloto com clientes reais para medir o tempo de verdade.
@@ -208,12 +211,12 @@ Os quatro primeiros têm a mesma causa: o bot não tem intenção para **pergunt
 2. **A ideia** (1 min): o LLM só lê, o código decide; preço e estoque vêm do sistema.
 3. **Demonstração ao vivo** (5 min), no simulador com o cronômetro na tela:
    1. Cliente recorrente: "oi" e confirmar. O cronômetro para em cerca de 15 s.
-   2. Cliente novo mandando tudo numa mensagem.
+   2. Cliente novo pergunta "quais botijões vocês têm?" e depois manda tudo numa mensagem.
    3. Sem estoque: pedir 5 de 45 kg.
    4. Pedir um atendente e mostrar o painel do atendente com o pedido já anotado.
 4. **Os números** (2 min): [seção 1](#1-resumo) e a tabela por tipo de cliente.
 5. **O que aprendemos** (1 min): o que a simulação revelou ([seção 8](#8-o-que-a-simulação-revelou)).
-6. **Próximos passos** (1 min): perguntas frequentes, piloto real, WhatsApp em produção.
+6. **Próximos passos** (1 min): piloto real, WhatsApp em produção, Groq pago ou outro provedor para volume.
 
 **Plano B:** se o Groq estiver no limite, a demonstração do cliente recorrente funciona só com botões. Abrir o painel do Supabase na véspera para o projeto não estar pausado.
 

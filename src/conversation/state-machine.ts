@@ -25,6 +25,7 @@ import {
   type TurnContext,
 } from './handlers/handler.js';
 import { identifyingHandler } from './handlers/identifying.handler.js';
+import { answerQuestion, questionOf } from './handlers/questions.js';
 import { assertTransition } from './transitions.js';
 
 /** Um handler por etapa. */
@@ -65,12 +66,20 @@ export async function runTurn(
       }
       current = synced.state;
       assertTransition(state.step, current.step);
-      const run = () => handlers[current.step](current, signal, ctx);
+      const at = current;
+      const run = (s: Signal = signal) => handlers[at.step](at, s, ctx);
+      // Pergunta de prazo, modelos ou preço: responde e segue.
+      const question = at.step === 'closed' ? null : questionOf(signal);
       // Texto que não virou dados (LLM fora, áudio, fora do assunto): issue #14.
-      const degradation = degradationOf(signal, current.step);
-      const raw = degradation
-        ? await degradedTurn(current, degradation, ctx, run)
-        : await run();
+      const degradation = degradationOf(signal, at.step);
+      let raw: TurnOutcome;
+      if (question) {
+        raw = await answerQuestion(question, at, signal, ctx, run);
+      } else if (degradation) {
+        raw = await degradedTurn(current, degradation, ctx, () => run());
+      } else {
+        raw = await run();
+      }
       result = clearApiFailures(resetMisunderstandings(current, raw));
     } catch (error) {
       if (!(error instanceof RevgasError)) throw error;
