@@ -229,9 +229,8 @@ export const SCENARIOS: Scenario[] = [
     kind: 'novo',
     expected: ['venda'],
     async run(c, env) {
-      await c.say(`quero ${c.phrase('product').text}`, {
-        productSizeKg: c.persona.kg,
-      });
+      const product = c.phrase('product');
+      await c.say(product.text, product.x);
       await c.say('não sei o nome da rua, me mudei faz pouco tempo', {
         intent: 'other',
       });
@@ -318,9 +317,8 @@ export const SCENARIOS: Scenario[] = [
     kind: 'novo',
     expected: ['abandono'],
     async run(c, env) {
-      await c.say(c.phrase('product').text, {
-        productSizeKg: c.persona.kg,
-      });
+      const product = c.phrase('product');
+      await c.say(product.text, product.x);
       if (env.rng.chance(0.5)) await c.answer('address');
       // E some.
     },

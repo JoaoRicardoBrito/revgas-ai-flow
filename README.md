@@ -2,6 +2,8 @@
 
 Protótipo de um atendente com IA que recebe pedidos de gás por chat e cria a venda no sistema RevGás. Projeto de Extensão do iCEV (Engenharia de Software, 2026.2).
 
+**[Relatório do projeto](docs/relatorio.md):** problema, solução, resultados da simulação de 300 pedidos e roteiro da apresentação.
+
 ## Desafio
 
 Hoje um pedido leva cerca de **5 minutos**. O objetivo é reduzir esse tempo ao máximo. O **tempo do pedido** é medido do primeiro "oi" até a venda criada.
