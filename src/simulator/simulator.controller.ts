@@ -7,6 +7,8 @@ import {
   Header,
   HttpCode,
   Inject,
+  Param,
+  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -16,7 +18,9 @@ import {
   ConversationService,
   type HandleResult,
 } from '../conversation/conversation.service.js';
+import type { DeliveryStatus } from '../delivery/delivery-timeline.js';
 import { SEED } from '../revgas/fake/seed.js';
+import { DeliveryService } from './delivery.service.js';
 
 const messageSchema = z
   .object({
@@ -56,7 +60,19 @@ export interface Profile {
 export class SimulatorController {
   constructor(
     @Inject(ConversationService) private readonly service: ConversationService,
+    @Inject(DeliveryService) private readonly delivery: DeliveryService,
   ) {}
+
+  /** Entrega simulada do pedido desta conversa (motoboy, rota, chegada). */
+  @Get('deliveries/:conversationId')
+  @Header('Cache-Control', 'no-store')
+  async deliveryOf(
+    @Param('conversationId', new ParseUUIDPipe()) conversationId: string,
+  ): Promise<{ delivery: DeliveryStatus | null }> {
+    return {
+      delivery: await this.delivery.status(conversationId, new Date()),
+    };
+  }
 
   /** Clientes fictícios para escolher na tela. */
   @Get('profiles')

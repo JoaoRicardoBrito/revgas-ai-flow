@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { currentLocation, type Outgoing, type Reply } from './api';
+import {
+  currentLocation,
+  type DeliveryStatus,
+  type Outgoing,
+  type Reply,
+} from './api';
+import { CourierMap } from './CourierMap';
 import { OrderTicket } from './OrderTicket';
 import { parsePix } from './pix';
 import { PixCard } from './PixCard';
@@ -9,6 +15,8 @@ import { parseTicket } from './ticket';
 export interface Entry {
   from: 'customer' | 'bot' | 'system';
   reply: Reply;
+  /** Mensagem com a localização do motoboy (entrega simulada). */
+  courier?: boolean;
 }
 
 const SUGGESTIONS = ['oi', 'quero o de sempre', 'quero um P13'];
@@ -19,10 +27,13 @@ export function Chat({
   busy,
   ready,
   notice,
+  delivery,
   onSend,
 }: {
   entries: Entry[];
   busy: boolean;
+  /** Entrega simulada em andamento, para o mapa do motoboy. */
+  delivery: DeliveryStatus | null;
   /** Há cliente selecionado. */
   ready: boolean;
   notice: string | null;
@@ -91,6 +102,7 @@ export function Chat({
             entry={entry}
             keys={i === lastBot}
             busy={busy}
+            delivery={delivery}
             onSend={onSend}
           />
         ))}
@@ -142,11 +154,13 @@ function Message({
   entry,
   keys,
   busy,
+  delivery,
   onSend,
 }: {
   entry: Entry;
   keys: boolean;
   busy: boolean;
+  delivery: DeliveryStatus | null;
   onSend: (message: Outgoing, shown: string) => void;
 }) {
   const { reply } = entry;
@@ -175,6 +189,7 @@ function Message({
       ) : (
         <p>{reply.text}</p>
       )}
+      {entry.courier && delivery?.courier && <CourierMap delivery={delivery} />}
       {keys && reply.buttons && (
         <QuickReplies
           buttons={reply.buttons}

@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  fetchDelivery,
   fetchMetrics,
   fetchProfiles,
   sendMessage,
+  type DeliveryStatus,
   type Metrics,
   type Outgoing,
   type Profile,
 } from './api';
 import { Chat, type Entry } from './Chat';
+import { DeliveryTracking } from './DeliveryTracking';
 import { History } from './History';
 import { ProgressVsToday } from './ProgressVsToday';
 import { StageBreakdown } from './StageBreakdown';
@@ -45,6 +48,14 @@ export function App() {
   const [kinds, setKinds] = useState<Record<string, string>>({});
   const [metrics, setMetrics] = useState<Metrics>();
   const [metricsFailed, setMetricsFailed] = useState(false);
+  /** Conversa com venda criada, por telefone: a entrega acompanhada. */
+  const [tracking, setTracking] = useState<Record<string, string>>({});
+  /** Estado da entrega, por conversa. */
+  const [deliveries, setDeliveries] = useState<
+    Record<string, DeliveryStatus | null>
+  >({});
+  /** Mensagens da entrega já mostradas, por telefone. */
+  const shownMessages = useRef<Record<string, Set<string>>>({});
 
   useEffect(() => {
     fetchProfiles().then(
@@ -70,6 +81,50 @@ export function App() {
 
   const append = (to: string, ...added: Entry[]) =>
     setChats((all) => ({ ...all, [to]: [...(all[to] ?? []), ...added] }));
+
+  // Entrega simulada: depois da venda, pergunta a cada segundo até chegar.
+  const trackedConversation = tracking[phone];
+  const delivery = trackedConversation
+    ? (deliveries[trackedConversation] ?? null)
+    : null;
+  const finished = delivery?.finished ?? false;
+  useEffect(() => {
+    if (!trackedConversation || finished) return undefined;
+    const to = phone;
+    let stopped = false;
+    const poll = () => {
+      fetchDelivery(trackedConversation).then(
+        (status) => {
+          if (stopped) return;
+          setDeliveries((all) => ({ ...all, [trackedConversation]: status }));
+          if (!status) {
+            setTracking(({ [to]: _gone, ...rest }) => rest);
+            return;
+          }
+          const seen = (shownMessages.current[to] ??= new Set());
+          const fresh = status.messages.filter((m) => !seen.has(m.id));
+          for (const m of fresh) seen.add(m.id);
+          if (fresh.length) {
+            append(
+              to,
+              ...fresh.map((m): Entry => ({
+                from: 'bot',
+                reply: { text: m.text },
+                courier: m.courier,
+              })),
+            );
+          }
+        },
+        () => undefined, // Falhou uma vez: tenta no próximo segundo.
+      );
+    };
+    poll();
+    const timer = setInterval(poll, 1000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [phone, trackedConversation, finished]);
 
   async function send(message: Outgoing, shown: string) {
     const to = phone;
@@ -106,6 +161,12 @@ export function App() {
         const base =
           started !== previous || newConversation ? fresh : previousMarks;
         setStepMarks(markStep(base, answer.step, now));
+      }
+      if (answer.step === 'sale_created') {
+        const conversationId = answer.conversationId;
+        setTracking((all) =>
+          all[to] === conversationId ? all : { ...all, [to]: conversationId },
+        );
       }
       if (profile) {
         setKinds((all) => ({
@@ -178,7 +239,8 @@ export function App() {
               ? 'Simulador indisponível. Ele só funciona nesta máquina, com a RevGás simulada ou com a revenda de teste liberada.'
               : null
           }
-          onSend={(message, shown) => void send(message, shown)}
+          delivery={delivery}
+          onSend={(message, text) => void send(message, text)}
         />
       </main>
 
@@ -202,6 +264,7 @@ export function App() {
               phase === 'running' ? (stepMarks.at(-1)?.step ?? null) : null
             }
           />
+          {delivery && <DeliveryTracking delivery={delivery} />}
           <History metrics={metrics} failed={metricsFailed} kinds={kinds} />
         </div>
       </aside>

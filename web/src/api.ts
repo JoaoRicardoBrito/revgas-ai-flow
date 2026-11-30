@@ -104,3 +104,30 @@ export async function fetchMetrics(): Promise<Metrics> {
   const metrics: Metrics = await response.json();
   return metrics;
 }
+
+/** Resposta de `GET /simulator/deliveries/:id`: entrega simulada. */
+export interface DeliveryStatus {
+  saleId: number;
+  stage: 'awaiting_confirmation' | 'finding_courier' | 'on_the_way' | 'arrived';
+  steps: { stage: string; name: string; at: string | null; done: boolean }[];
+  messages: { id: string; text: string; courier?: boolean }[];
+  courier: {
+    name: string;
+    vehicle: string;
+    position: Point;
+    remainingMeters: number;
+  } | null;
+  shop: Point;
+  destination: Point;
+  finished: boolean;
+}
+
+export async function fetchDelivery(
+  conversationId: string,
+): Promise<DeliveryStatus | null> {
+  const response = await request(
+    `/simulator/deliveries/${encodeURIComponent(conversationId)}`,
+  );
+  const body: { delivery: DeliveryStatus | null } = await response.json();
+  return body.delivery;
+}

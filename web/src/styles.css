@@ -737,3 +737,159 @@ button:disabled {
     align-items: center;
   }
 }
+
+/* Entrega simulada: rastreio (OrderTracking) */
+.order-tracking ol {
+  display: grid;
+}
+.order-tracking li {
+  display: flex;
+  gap: 0.75rem;
+}
+.order-tracking .ot-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.order-tracking .ot-mark {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--line);
+  stroke-width: 2;
+}
+.order-tracking li.done .ot-mark {
+  color: var(--green);
+}
+.order-tracking li.current .ot-mark {
+  color: var(--orange);
+  border-radius: 50%;
+  animation: tracking-pulse 1.6s var(--ease) infinite;
+}
+.order-tracking .ot-line {
+  flex: 1;
+  width: 2px;
+  min-height: 1rem;
+  background: var(--line);
+  transition: background-color 300ms var(--ease);
+}
+.order-tracking .ot-line.filled {
+  background: var(--green);
+}
+.order-tracking .ot-text {
+  padding-bottom: 1.1rem;
+}
+.order-tracking .ot-name {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.order-tracking li.done .ot-name,
+.order-tracking li.current .ot-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+.order-tracking .ot-time {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.delivery-note {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+@keyframes tracking-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(242 138 30 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(242 138 30 / 0);
+  }
+}
+
+/* Entrega simulada: localização do motoboy no chat */
+.courier-map {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 22rem;
+  margin-top: 0.6rem;
+  padding: 0.6rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.courier-map svg {
+  width: 100%;
+  height: auto;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--surface);
+}
+.courier-map .grid {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.courier-map .route {
+  stroke: var(--ink-2);
+  stroke-width: 2;
+  stroke-dasharray: 4 5;
+  stroke-linecap: round;
+}
+.courier-map .done {
+  stroke: var(--green);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.courier-map .pin circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.courier-map .pin.home circle {
+  stroke: var(--green);
+}
+.courier-map .pin svg {
+  color: var(--ink);
+  background: none;
+}
+.courier-map .pin text {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.courier-map .moto {
+  transition: transform 1s linear;
+}
+.courier-map .moto circle {
+  fill: var(--orange);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.courier-map .moto svg {
+  color: var(--ink);
+  background: none;
+}
+.courier-map figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+}
+.courier-map .eta {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.courier-map a {
+  margin-left: auto;
+  color: var(--ink);
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-tracking li.current .ot-mark {
+    animation: none;
+  }
+  .courier-map .moto {
+    transition: none;
+  }
+}

@@ -54,6 +54,8 @@ SIMULATOR_REAL_API=true
 
 Com qualquer outra revenda, a aplicação não sobe. Na revenda de teste, cada venda confirmada vira um pedido de verdade no sistema da RevGás, com aviso de nova venda.
 
+Depois da venda, o simulador encena a entrega em ritmo acelerado (cerca de 45 s): aguardando confirmação, procurando motoboy, motoboy a caminho (com a localização dele num mapa que se move no chat) e a chegada. O rastreio aparece na coluna da direita. É tudo fictício (motoboy, placa, rota) e não chama a RevGás real; com a RevGás simulada, o mock registra o entregador. No WhatsApp não há entrega simulada.
+
 Ao lado do chat, o painel de tempo mostra o cronômetro do pedido, a comparação com os 5 minutos de hoje e o histórico com o tempo por etapa (LLM, RevGás e o restante, que é principalmente o cliente respondendo).
 
 Para mexer na tela com recarga automática, rode `npm run start:dev` e, em outro terminal, `npm run web:dev` (http://localhost:5173/chat/).

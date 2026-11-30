@@ -195,7 +195,7 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 - Conversa completa para cliente recorrente e novo, com alteração, cancelamento, troco, falta de estoque, pagamento recusado e atendente.
 - Respostas para perguntas de prazo, modelos e preço no meio do pedido, e pedido de localização para quem não sabe o endereço.
 - Integração com a API da RevGás: leitura, cadastro de cliente novo, venda e cancelamento testados na revenda de teste.
-- Simulador de chat com cronômetro, painel de tempo, Pix de demonstração e botão para mandar localização.
+- Simulador de chat com cronômetro, painel de tempo, Pix de demonstração, botão para mandar localização e entrega simulada (rastreio por etapas e mapa do motoboy).
 - Painel do atendente, canal WhatsApp opcional, métricas por pedido.
 - Simulação em lote com relatório.
 - Mais de 500 testes automatizados e CI com lint, tipos, testes e verificação de segredos.
@@ -211,7 +211,7 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 1. **O problema** (1 min): 5 minutos por pedido, atendente repetindo as mesmas perguntas.
 2. **A ideia** (1 min): o LLM só lê, o código decide; preço e estoque vêm do sistema.
 3. **Demonstração ao vivo** (5 min), no simulador com o cronômetro na tela:
-   1. Cliente recorrente: "oi" e confirmar. O cronômetro para em cerca de 15 s.
+   1. Cliente recorrente: "oi" e confirmar. O cronômetro para em cerca de 15 s. Deixe a entrega correr (cerca de 45 s): o rastreio avança, o mapa mostra o motoboy e o bot anuncia a chegada.
    2. Cliente novo pergunta "quais botijões vocês têm?" e depois manda tudo numa mensagem.
    3. Sem estoque: pedir 5 de 45 kg.
    4. Pedir um atendente e mostrar o painel do atendente com o pedido já anotado.

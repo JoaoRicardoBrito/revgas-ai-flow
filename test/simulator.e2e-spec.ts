@@ -48,6 +48,48 @@ describe('simulador de chat (e2e, issue #16)', () => {
     expect(sold.step).toBe('sale_created');
   });
 
+  it('depois da venda, a entrega simulada começa aguardando confirmação', async () => {
+    const before = await request(app.getHttpServer())
+      .get(`/simulator/deliveries/${randomUUID()}`)
+      .set('Host', 'localhost')
+      .expect(200);
+    expect(before.body).toEqual({ delivery: null });
+
+    const recurring = SEED.recurringCustomer.phone;
+    await post({
+      phone: recurring,
+      messageId: randomUUID(),
+      buttonId: 'repeat',
+    });
+    const sold = await post({
+      phone: recurring,
+      messageId: randomUUID(),
+      buttonId: 'confirm',
+    }).expect(200);
+    const result: HandleResult = sold.body;
+    expect(result.step).toBe('sale_created');
+
+    const response = await request(app.getHttpServer())
+      .get(`/simulator/deliveries/${result.conversationId}`)
+      .set('Host', 'localhost')
+      .expect(200);
+    expect(response.body.delivery).toMatchObject({
+      stage: 'awaiting_confirmation',
+      finished: false,
+    });
+  });
+
+  it('entrega: só na própria máquina e com ID válido', async () => {
+    await request(app.getHttpServer())
+      .get('/simulator/deliveries/nao-e-uuid')
+      .set('Host', 'localhost')
+      .expect(400);
+    await request(app.getHttpServer())
+      .get(`/simulator/deliveries/${randomUUID()}`)
+      .set('Host', 'exemplo.trycloudflare.com')
+      .expect(404);
+  });
+
   it('aceita localização, como a do WhatsApp', async () => {
     const phone = '5586977770000';
     await post({ phone, messageId: randomUUID(), text: 'oi' }).expect(200);
