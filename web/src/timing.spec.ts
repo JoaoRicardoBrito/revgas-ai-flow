@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { compare, formatDuration, onAnswer, onSend, stages } from './timing';
+import {
+  compare,
+  formatClock,
+  formatDiff,
+  formatDuration,
+  markStep,
+  onAnswer,
+  onSend,
+  stageTimes,
+  stages,
+} from './timing';
 
 const answer = (step: string, conversationId = 'a') => ({
   conversationId,
@@ -54,5 +64,45 @@ describe('cronômetro do pedido (issue #17)', () => {
     expect(
       stages({ totalMs: 1000, llmMs: 200, revgasMs: 300 }).map((s) => s.ms),
     ).toEqual([200, 300, 500]);
+  });
+});
+
+describe('painel de chegadas', () => {
+  it('mostra mm:ss,d com largura fixa', () => {
+    expect(formatClock(0)).toBe('00:00,0');
+    expect(formatClock(72_349)).toBe('01:12,3');
+    expect(formatClock(-5)).toBe('00:00,0');
+  });
+
+  it('diferença para os 5 minutos de hoje', () => {
+    expect(formatDiff(108_000, 300_000)).toBe('−3:12');
+    expect(formatDiff(312_000, 300_000)).toBe('+0:12');
+  });
+});
+
+describe('tempo por etapa', () => {
+  it('soma o tempo de cada etapa até a venda', () => {
+    let marks = markStep([], 'identifying', 0);
+    marks = markStep(marks, 'collecting', 2_000);
+    marks = markStep(marks, 'collecting', 5_000);
+    marks = markStep(marks, 'confirming', 9_000);
+    marks = markStep(marks, 'sale_created', 12_000);
+    expect(marks).toHaveLength(4);
+    expect(stageTimes(marks, 0, 20_000).map((s) => s.ms)).toEqual([
+      2_000, 7_000, 3_000, 12_000,
+    ]);
+  });
+
+  it('etapa pulada fica sem tempo; a atual conta até agora', () => {
+    const marks = [
+      { step: 'identifying', at: 0 },
+      { step: 'confirming', at: 1_000 },
+    ];
+    expect(stageTimes(marks, 0, 4_000).map((s) => s.ms)).toEqual([
+      1_000,
+      null,
+      3_000,
+      null,
+    ]);
   });
 });
