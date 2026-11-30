@@ -3,12 +3,14 @@ import {
   fetchDelivery,
   fetchMetrics,
   fetchProfiles,
+  resetConversation,
   sendMessage,
   type DeliveryStatus,
   type Metrics,
   type Outgoing,
   type Profile,
 } from './api';
+import { RotateCcw } from 'lucide-react';
 import { Chat, type Entry } from './Chat';
 import { DeliveryTracking } from './DeliveryTracking';
 import { History } from './History';
@@ -126,6 +128,29 @@ export function App() {
     };
   }, [phone, trackedConversation, finished]);
 
+  /** "Novo pedido": encerra a conversa no servidor e limpa a tela. */
+  async function restart() {
+    const to = phone;
+    setBusy(true);
+    try {
+      await resetConversation(to);
+      const without = <T,>(all: Record<string, T>) => {
+        const { [to]: _gone, ...rest } = all;
+        return rest;
+      };
+      setChats(without);
+      setTimers(without);
+      setMarks(without);
+      setTracking(without);
+      delete shownMessages.current[to];
+    } catch {
+      append(to, system('Não foi possível recomeçar. Tente de novo.'));
+    } finally {
+      setBusy(false);
+      refreshMetrics();
+    }
+  }
+
   async function send(message: Outgoing, shown: string) {
     const to = phone;
     const profile = profiles.find((p) => p.phone === to);
@@ -223,6 +248,16 @@ export function App() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className="restart"
+            title="Encerra a conversa deste cliente e começa um pedido novo"
+            disabled={busy || !phone || !(chats[phone]?.length ?? 0)}
+            onClick={() => void restart()}
+          >
+            <RotateCcw aria-hidden="true" />
+            Novo pedido
+          </button>
         </header>
 
         <div className="sticky-clock">

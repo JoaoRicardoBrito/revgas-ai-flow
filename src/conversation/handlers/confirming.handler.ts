@@ -1,5 +1,10 @@
 import { RevgasError } from '../../revgas/revgas.errors.js';
-import type { PaymentTypeCode } from '../../revgas/revgas.types.js';
+import type {
+  Address,
+  Customer,
+  NewCustomer,
+  PaymentTypeCode,
+} from '../../revgas/revgas.types.js';
 import { demoPixMessage } from '../../payments/pix-demo.js';
 import type { Offer } from '../catalog.js';
 import type { Draft, Reply } from '../conversation.types.js';
@@ -146,7 +151,7 @@ async function createSale(
   // guarda o ID já, para uma falha na venda não gerar cadastro repetido.
   // O CPF sai do rascunho assim que vai para o cadastro.
   if (customer.id === null) {
-    const created = await ctx.revgas.createCustomer({
+    const created = await createOrReuseCustomer(ctx, {
       name: customer.name ?? 'Cliente WhatsApp',
       phone: ctx.contact,
       address,
@@ -247,6 +252,30 @@ async function createSale(
         buttons: summary(draft, offer.paymentTypes).buttons,
       },
     ]);
+  }
+}
+
+/**
+ * Cria o cadastro do cliente novo. A RevGás recusa nome e endereço iguais a
+ * um cadastro existente (mesma pessoa com outro telefone): aí usamos o
+ * cadastro que já existe, achado pelo nome e conferido pelo endereço.
+ */
+async function createOrReuseCustomer(
+  ctx: TurnContext,
+  input: NewCustomer & { address: Address },
+): Promise<Customer> {
+  try {
+    return await ctx.revgas.createCustomer(input);
+  } catch (error) {
+    const duplicate =
+      error instanceof RevgasError &&
+      error.details.fields?.some((f) => f.field === 'personNameAddressNull');
+    if (!duplicate) throw error;
+    const existing = (await ctx.revgas.findCustomersByName(input.name)).find(
+      (c) => c.address !== null && sameAddress(c.address, input.address),
+    );
+    if (!existing) throw error;
+    return existing;
   }
 }
 

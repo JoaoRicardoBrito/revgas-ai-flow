@@ -292,7 +292,7 @@ export function askFor(field: Field, draft: Draft, offer: Offer): Reply {
     case 'payment':
       return {
         text: 'Como você vai pagar? O pagamento é na entrega.',
-        buttons: paymentOptions(draft, offer).map((t) => ({
+        buttons: paymentButtons(draft, offer).map((t) => ({
           id: `payment:${t.code}`,
           label: t.description,
         })),
@@ -430,6 +430,30 @@ function valueOf(button: string | null, prefix: string): string | null {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Formas que toda revenda aceita na entrega: sempre viram botão. */
+const COMMON_PAYMENTS: readonly string[] = [
+  'MONEY',
+  'PIX',
+  'CARTAO_DE_DEBITO',
+  'CARTAO_DE_CREDITO',
+];
+
+/**
+ * Formas oferecidas: as comuns, a do último pedido e as liberadas para o
+ * cliente (fiado, vale gás). A revenda pode ter outras (carteira,
+ * Credishop...); o LLM não as reconhece por texto, então ficam de fora em
+ * vez de encher a tela com uma lista de 8 opções.
+ */
+export function paymentButtons(draft: Draft, offer: Offer): PaymentType[] {
+  const customer = draft.customer;
+  return paymentOptions(draft, offer).filter(
+    (t) =>
+      COMMON_PAYMENTS.includes(t.code) ||
+      t.code === customer?.lastPayment ||
+      (customer?.authorizedPayments ?? []).includes(t.code),
+  );
+}
 
 /** Formas que este cliente pode escolher agora, na ordem de exibição. */
 export function paymentOptions(draft: Draft, offer: Offer): PaymentType[] {

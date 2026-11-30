@@ -388,6 +388,23 @@ export class FakeRevgasApi {
   private createCustomer({ body }: RequestContext): Response {
     const errors = validateCustomer(body);
     if (errors.length) return validation(errors);
+    // Visto na API real (2026-11-30): mesmo nome e endereço de um cadastro
+    // existente é recusado, mesmo com outro telefone.
+    const duplicate = this.customers.some(
+      (c) =>
+        matchKey(c.name) === matchKey(body.name) &&
+        matchKey(c.location) === matchKey(body.location) &&
+        matchKey(c.number) === matchKey(body.number) &&
+        matchKey(c.neighborhood) === matchKey(body.neighborhood),
+    );
+    if (duplicate) {
+      return validation([
+        {
+          field: 'personNameAddressNull',
+          message: 'Já existe uma pessoa cadastrada com este nome e endereço.',
+        },
+      ]);
+    }
     const now = this.options.now().toISOString();
     const customer: FakeCustomer = {
       id: this.newId(),
@@ -829,6 +846,11 @@ function validateObservation(value: unknown): FieldError | null {
   return length >= 1 && length <= 255
     ? null
     : { field: 'observation', message: 'tamanho deve ser entre 1 e 255' };
+}
+
+/** Comparação de nome e endereço sem caixa nem espaços nas pontas. */
+function matchKey(value: unknown): string {
+  return (str(value) ?? '').trim().toLowerCase();
 }
 
 function validateCustomer(body: Record<string, unknown>): FieldError[] {

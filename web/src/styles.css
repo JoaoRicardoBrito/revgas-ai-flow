@@ -893,3 +893,34 @@ button:disabled {
     transition: none;
   }
 }
+
+/* Botão "Novo pedido": recomeça a conversa do cliente selecionado */
+.restart {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border: 1.5px solid var(--ink-2);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.restart:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+.restart:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.restart:disabled {
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+.restart svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}

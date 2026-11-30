@@ -90,6 +90,35 @@ describe('simulador de chat (e2e, issue #16)', () => {
       .expect(404);
   });
 
+  it('"Novo pedido" tira o silêncio do atendente e recomeça', async () => {
+    const phone = '5586977776666';
+    await post({ phone, messageId: randomUUID(), buttonId: 'human' }).expect(
+      200,
+    );
+    const silenced = await post({
+      phone,
+      messageId: randomUUID(),
+      text: 'oi',
+    }).expect(200);
+    const muted: HandleResult = silenced.body;
+    expect(muted.silenced).toBe(true);
+
+    await request(app.getHttpServer())
+      .post('/simulator/reset')
+      .set('Host', 'localhost')
+      .send({ phone })
+      .expect(200, { closed: 1 });
+
+    const fresh = await post({
+      phone,
+      messageId: randomUUID(),
+      text: 'oi',
+    }).expect(200);
+    const result: HandleResult = fresh.body;
+    expect(result.silenced).toBe(false);
+    expect(result.replies.length).toBeGreaterThan(0);
+  });
+
   it('aceita localização, como a do WhatsApp', async () => {
     const phone = '5586977770000';
     await post({ phone, messageId: randomUUID(), text: 'oi' }).expect(200);

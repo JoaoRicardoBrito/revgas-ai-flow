@@ -369,3 +369,31 @@ describe('pagamento recusado (simulado no mock)', () => {
     ]);
   });
 });
+
+describe('botões de pagamento com formas incomuns na revenda', () => {
+  it('só as formas comuns são oferecidas', async () => {
+    const { ctx, fake } = setup();
+    // Como na revenda de teste real: a revenda também aceita "Carteira".
+    fake.paymentTypes.push({
+      id: 50,
+      payment_type: 'WALLET',
+      payment_type_description: 'Carteira',
+      status: 'ACTIVE',
+      establishment_id: fake.paymentTypes[0]?.establishment_id ?? 1,
+    });
+    const result = await runTurn(
+      start,
+      said({ productSizeKg: 13, address: fullAddress, customerName: 'Ana' }),
+      ctx,
+    );
+    const buttonIds = result.replies
+      .flatMap((r) => r.buttons ?? [])
+      .map((b) => b.id);
+    expect(buttonIds).toEqual([
+      'payment:MONEY',
+      'payment:PIX',
+      'payment:CARTAO_DE_DEBITO',
+      'payment:CARTAO_DE_CREDITO',
+    ]);
+  });
+});

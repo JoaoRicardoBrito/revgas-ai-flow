@@ -13,6 +13,11 @@ import {
 export const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 /** Pesos abertos, em produção no Groq e com `json_schema` estrito. */
 export const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-20b';
+/**
+ * Reserva: no Groq o limite é por modelo, e o 120b também aceita
+ * `json_schema` estrito. Usado só quando o principal bate no limite.
+ */
+export const GROQ_FALLBACK_MODEL = 'openai/gpt-oss-120b';
 
 export interface GroqLlmClientOptions {
   apiKey: string;
@@ -22,6 +27,11 @@ export interface GroqLlmClientOptions {
   timeoutMs?: number;
   /** Teto de tokens da resposta (o gpt-oss também gasta com raciocínio). */
   maxCompletionTokens?: number;
+  /**
+   * Modelos tentados, em ordem, quando o anterior bate no limite (429) ou
+   * está sem capacidade (498). Padrão: o 120b, se o principal não for ele.
+   */
+  fallbackModels?: string[];
 }
 
 const completionResponse = z.object({
@@ -50,9 +60,13 @@ export class GroqLlmClient implements LlmClient {
   private readonly fetchFn: typeof fetch;
   private readonly timeoutMs: number;
   private readonly maxCompletionTokens: number;
+  private readonly fallbackModels: string[];
 
   constructor(private readonly options: GroqLlmClientOptions) {
     this.model = options.model || GROQ_DEFAULT_MODEL;
+    this.fallbackModels =
+      options.fallbackModels ??
+      (this.model === GROQ_FALLBACK_MODEL ? [] : [GROQ_FALLBACK_MODEL]);
     this.baseUrl = (options.baseUrl ?? GROQ_BASE_URL).replace(/\/+$/, '');
     this.fetchFn = options.fetch ?? fetch;
     this.timeoutMs = options.timeoutMs ?? 8000;
@@ -60,6 +74,25 @@ export class GroqLlmClient implements LlmClient {
   }
 
   async completeJson(request: JsonCompletionRequest): Promise<JsonCompletion> {
+    const models = [this.model, ...this.fallbackModels];
+    for (const [i, model] of models.entries()) {
+      try {
+        return await this.complete(model, request);
+      } catch (error) {
+        const busy =
+          error instanceof LlmError &&
+          (error.code === 'rate_limited' || error.details.status === 498);
+        // Limite ou sem capacidade: o próximo modelo tem cota própria.
+        if (!busy || i === models.length - 1) throw error;
+      }
+    }
+    throw new LlmError('unavailable', 'Nenhum modelo do Groq configurado');
+  }
+
+  private async complete(
+    model: string,
+    request: JsonCompletionRequest,
+  ): Promise<JsonCompletion> {
     const signal = request.signal
       ? AbortSignal.any([request.signal, AbortSignal.timeout(this.timeoutMs)])
       : AbortSignal.timeout(this.timeoutMs);
@@ -73,7 +106,7 @@ export class GroqLlmClient implements LlmClient {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: this.model,
+          model,
           messages: [
             { role: 'system', content: request.system },
             { role: 'user', content: request.user },
@@ -88,6 +121,11 @@ export class GroqLlmClient implements LlmClient {
           },
           temperature: 0,
           max_completion_tokens: this.maxCompletionTokens,
+          // Extração é simples: raciocínio curto gasta ~3x menos tokens do
+          // limite por minuto do plano gratuito e responde mais rápido.
+          ...(model.startsWith('openai/gpt-oss')
+            ? { reasoning_effort: 'low' }
+            : {}),
         }),
         signal,
       });
@@ -121,7 +159,7 @@ export class GroqLlmClient implements LlmClient {
     }
     return {
       content,
-      model: (parsed.success && parsed.data.model) || this.model,
+      model: (parsed.success && parsed.data.model) || model,
     };
   }
 }

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from './database.js';
 import {
   conversations,
@@ -377,6 +377,44 @@ export class ConversationStore {
         eq(conversations.id, orderMetrics.conversationId),
       )
       .orderBy(sql`${orderMetrics.firstMessageAt} DESC`);
+  }
+
+  /**
+   * Recomeça o atendimento deste contato (botão "Novo pedido" do
+   * simulador): encerra a conversa ativa (concluída se teve venda, senão
+   * abandonada) e tira o silêncio de uma passagem para atendente recente.
+   * As métricas ficam como estão. Devolve quantas conversas mudaram.
+   */
+  async resetContact(
+    channel: Channel,
+    contact: string,
+    at: Date,
+  ): Promise<number> {
+    const open = await this.db
+      .select({
+        id: conversations.id,
+        status: conversations.status,
+        saleCreatedAt: orderMetrics.saleCreatedAt,
+      })
+      .from(conversations)
+      .leftJoin(orderMetrics, eq(orderMetrics.conversationId, conversations.id))
+      .where(
+        and(
+          eq(conversations.channel, channel),
+          eq(conversations.contact, contact),
+          inArray(conversations.status, ['active', 'handed_off']),
+        ),
+      );
+    for (const row of open) {
+      await this.closeConversation(
+        row.id,
+        row.status === 'handed_off' || row.saleCreatedAt
+          ? 'completed'
+          : 'abandoned',
+        at,
+      );
+    }
+    return open.length;
   }
 
   /**

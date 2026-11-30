@@ -131,3 +131,12 @@ export async function fetchDelivery(
   const body: { delivery: DeliveryStatus | null } = await response.json();
   return body.delivery;
 }
+
+/** Encerra a conversa deste telefone no servidor, para recomeçar. */
+export async function resetConversation(phone: string): Promise<void> {
+  await request('/simulator/reset', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ phone }),
+  });
+}

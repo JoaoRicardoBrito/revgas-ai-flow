@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { LocalDemoGuard } from '../attendant/local-demo.guard.js';
+import { ConversationStore } from '../database/conversation.store.js';
 import {
   ConversationService,
   type HandleResult,
@@ -45,6 +46,8 @@ const messageSchema = z
       1,
   );
 
+const resetSchema = z.object({ phone: z.string().regex(/^\d{10,13}$/) });
+
 export interface Profile {
   label: string;
   phone: string;
@@ -61,6 +64,7 @@ export class SimulatorController {
   constructor(
     @Inject(ConversationService) private readonly service: ConversationService,
     @Inject(DeliveryService) private readonly delivery: DeliveryService,
+    @Inject(ConversationStore) private readonly store: ConversationStore,
   ) {}
 
   /** Entrega simulada do pedido desta conversa (motoboy, rota, chegada). */
@@ -71,6 +75,25 @@ export class SimulatorController {
   ): Promise<{ delivery: DeliveryStatus | null }> {
     return {
       delivery: await this.delivery.status(conversationId, new Date()),
+    };
+  }
+
+  /**
+   * Botão "Novo pedido": encerra a conversa deste telefone (inclusive com
+   * atendente, que deixaria o bot mudo por 30 minutos) para recomeçar.
+   */
+  @Post('reset')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async reset(@Body() body: unknown): Promise<{ closed: number }> {
+    const parsed = resetSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException('Telefone inválido');
+    return {
+      closed: await this.store.resetContact(
+        'simulator',
+        parsed.data.phone,
+        new Date(),
+      ),
     };
   }
 

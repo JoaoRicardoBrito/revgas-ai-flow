@@ -223,6 +223,28 @@ describe('cadastro e endereço salvos com confirmação', () => {
     expect(fake.customers).toHaveLength(before + 1);
   });
 
+  it('mesmo nome e endereço de outro telefone: usa o cadastro que já existe', async () => {
+    const { ctx, fake } = setup();
+    const order = said({
+      productSizeKg: 13,
+      address: fullAddress,
+      paymentMethod: 'pix',
+      customerName: 'Ana Teste',
+    });
+    const first = await runTurn(start, order, ctx);
+    const firstSale = await runTurn(first, tapped('confirm'), ctx);
+    expect(firstSale.step).toBe('sale_created');
+    const customers = fake.customers.length;
+
+    const other = { ...ctx, contact: '5586988885678' };
+    const summary = await runTurn(start, order, other);
+    const sold = await runTurn(summary, tapped('confirm'), other);
+
+    expect(sold.step).toBe('sale_created');
+    expect(fake.customers).toHaveLength(customers);
+    expect(sold.draft.customer?.id).toBe(firstSale.draft.customer?.id);
+  });
+
   it('a RevGás recusa a venda duas vezes seguidas: atendente, sem laço', async () => {
     const { ctx, fake } = setup();
     const summary = await runTurn(

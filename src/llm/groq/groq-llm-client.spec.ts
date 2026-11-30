@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LlmError } from '../llm-client.js';
 import {
   GROQ_DEFAULT_MODEL,
+  GROQ_FALLBACK_MODEL,
   GroqLlmClient,
   parseRetryAfter,
 } from './groq-llm-client.js';
@@ -175,5 +176,72 @@ describe('parseRetryAfter', () => {
     ['abc', 10_000],
   ])('%s → %i ms', (value, expected) => {
     expect(parseRetryAfter(value)).toBe(expected);
+  });
+});
+
+const limited = () =>
+  Promise.resolve(
+    Response.json(
+      { error: { message: 'Rate limit reached' } },
+      { status: 429, headers: { 'retry-after': '7' } },
+    ),
+  );
+
+/** Campo do corpo JSON enviado ao Groq. */
+function bodyField(init: RequestInit | undefined, field: string): unknown {
+  const raw = typeof init?.body === 'string' ? init.body : '{}';
+  const parsed: unknown = JSON.parse(raw);
+  return typeof parsed === 'object' && parsed !== null
+    ? Reflect.get(parsed, field)
+    : undefined;
+}
+
+describe('GroqLlmClient: modelo reserva no limite do plano', () => {
+  it('429 no principal: tenta o 120b, que tem cota própria', async () => {
+    const fetchSpy = vi
+      .fn((_url: string | URL | Request, _init?: RequestInit) => limited())
+      .mockImplementationOnce(limited)
+      .mockImplementationOnce(() => Promise.resolve(ok('{"a":1}')));
+    const groq = new GroqLlmClient({ apiKey: 'gsk_teste', fetch: fetchSpy });
+
+    await expect(groq.completeJson(request)).resolves.toMatchObject({
+      content: '{"a":1}',
+    });
+    expect(
+      fetchSpy.mock.calls.map(([, init]) => bodyField(init, 'model')),
+    ).toEqual([GROQ_DEFAULT_MODEL, GROQ_FALLBACK_MODEL]);
+  });
+
+  it('todos no limite: rate_limited com o retry-after', async () => {
+    const fetchSpy = vi.fn(
+      (_url: string | URL | Request, _init?: RequestInit) => limited(),
+    );
+    const groq = new GroqLlmClient({ apiKey: 'gsk_teste', fetch: fetchSpy });
+
+    const error = await errorOf(groq.completeJson(request));
+    expect(error.code).toBe('rate_limited');
+    expect(error.details.retryAfterMs).toBe(7000);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('outros erros não trocam de modelo', async () => {
+    const fetchSpy = vi.fn(
+      (_url: string | URL | Request, _init?: RequestInit) =>
+        Promise.resolve(Response.json({ error: {} }, { status: 401 })),
+    );
+    const groq = new GroqLlmClient({ apiKey: 'gsk_teste', fetch: fetchSpy });
+
+    expect((await errorOf(groq.completeJson(request))).code).toBe(
+      'unauthorized',
+    );
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('gpt-oss pede raciocínio curto (menos tokens do limite)', async () => {
+    const { groq, fetchSpy } = client(ok('{}'));
+    await groq.completeJson(request);
+    expect(bodyField(fetchSpy.mock.calls[0]?.[1], 'reasoning_effort')).toBe(
+      'low',
+    );
   });
 });

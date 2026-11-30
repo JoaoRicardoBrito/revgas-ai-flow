@@ -21,6 +21,8 @@ export const REVGAS_CLIENT = Symbol('REVGAS_CLIENT');
 export interface RevgasClient {
   /** Clientes cujo telefone bate com o informado (com ou sem 55). */
   findCustomersByPhone(phone: string): Promise<Customer[]>;
+  /** Clientes cujo nome contém o informado (sem diferenciar maiúsculas). */
+  findCustomersByName(name: string): Promise<Customer[]>;
   getCustomer(id: number): Promise<Customer>;
   createCustomer(input: NewCustomer): Promise<Customer>;
   /** Troca o endereço salvo, preservando os demais dados do cadastro. */

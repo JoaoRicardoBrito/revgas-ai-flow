@@ -63,6 +63,21 @@ export class DeliveryService {
         }
       }
     }
+    // Chegou: a conversa termina como concluída, para o próximo "oi" do
+    // mesmo cliente abrir um pedido novo em vez de "seu pedido já está a
+    // caminho" por mais 30 minutos.
+    if (status.finished && conversation.status === 'active') {
+      await this.store.closeConversation(conversationId, 'completed', now);
+      if (this.config.get('REVGAS_USE_MOCK', { infer: true })) {
+        try {
+          this.fake.deliverSale(draft.saleId);
+        } catch (error) {
+          this.logger.warn(
+            `Venda ${draft.saleId} fora do fake: ${String(error)}`,
+          );
+        }
+      }
+    }
     return status;
   }
 }

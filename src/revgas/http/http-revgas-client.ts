@@ -105,6 +105,13 @@ export class HttpRevgasClient implements RevgasClient {
     return page.data.map(toCustomer);
   }
 
+  async findCustomersByName(name: string): Promise<Customer[]> {
+    const page = await this.request('GET', '/customers', pageOf(customerDto), {
+      query: { name: name.trim(), page_size: 10 },
+    });
+    return page.data.map(toCustomer);
+  }
+
   async getCustomer(id: number): Promise<Customer> {
     return toCustomer(
       await this.request('GET', `/customers/${id}`, customerDto),
