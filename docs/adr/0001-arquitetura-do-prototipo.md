@@ -77,4 +77,4 @@ web/              simulador de chat e painel de tempo
 
 - Todo acesso à RevGás passa por uma interface; trocar mock por API real é configuração.
 - O tempo do pedido vira métrica de primeira classe, visível na demo.
-- A chave de API exposta anteriormente deve ser rotacionada com o suporte da RevGás antes de qualquer uso real.
+- A chave de API exposta anteriormente deve ser rotacionada com o suporte da RevGás antes de qualquer uso real. Feito em 2026-11-30.

@@ -1,6 +1,6 @@
 # Perguntas para a RevGás
 
-- **Status:** Aguardando envio
+- **Status:** Encerrada em 2026-11-30 sem envio. As suposições abaixo passam a ser as decisões do protótipo; se a RevGás responder depois, revisamos a decisão afetada
 - **Data:** 2026-11-27
 - **Issue:** #1
 - **Origem:** [PRD, seção 10](PRD.md#10-perguntas-para-a-revgás) e [ADR 0001, questões em aberto](adr/0001-arquitetura-do-prototipo.md#questões-em-aberto)
@@ -89,9 +89,9 @@ Respostas parciais vieram da [documentação pública](revgas-api.md) em 2026-11
 | 5 | Parcial (docs): `stock_quantity` por produto. Recusa sem estoque não documentada | 2026-11-27 | Fake recusa com 422; configurável |
 | 6 | | | |
 | 7 | | | |
-| 8 | Parcial (docs): existe homologação, mas marcada como "Não utilizar" | 2026-11-27 | **Perguntar** se podemos usar; até lá, só mock |
+| 8 | Parcial (docs): existe homologação, mas marcada como "Não utilizar". A chave nova dá acesso à revenda de teste 2580 | 2026-11-30 | Mock por padrão; a API real só cria vendas na revenda 2580 (`SIMULATOR_REAL_API`) |
 | 9 | | | |
-| 10 | | | |
+| 10 | Sim: a chave exposta foi revogada e há chave nova | 2026-11-30 | Chave nova só no `.env`; item da #19 concluído |
 | 11 | Sim (docs): `POST /customers`; nenhum campo marcado como obrigatório | 2026-11-27 | Enviamos `name`, `type: PHYSICAL`, `phones` e endereço |
 | 12 | Sim (docs): `GET /sales?customer_id=`, mais recente primeiro, janela máxima de 366 dias | 2026-11-27 | `findLastSale` usa os últimos 365 dias |
 | 13 | | | |
