@@ -86,6 +86,18 @@ Limites do adaptador: só texto, botões, listas e localização são lidos (áu
 | `npm run db:check` | Falha se o schema mudou sem migration (roda no CI) |
 | `npm run test:llm:live` | Extração contra o Groq real (gasta cota; precisa de `GROQ_API_KEY`) |
 | `npm run test:contract:real` | Contrato de leitura contra a API real da RevGás |
+| `npm run simulate` | Simula pedidos em lote e gera um relatório (abaixo) |
+
+### Simulação em lote
+
+`npm run simulate` roda 120 pedidos de clientes fictícios contra o núcleo real da conversa, com a RevGás simulada e o banco em memória. Os cenários incluem recorrente, cliente novo, Pix, cartão, dinheiro com troco, quem não sabe o endereço, perguntas sobre modelos, prazo e preço, falta de estoque, pagamento recusado, cancelamento, abandono e pedido de atendente. O relógio é virtual: conta o cliente lendo, digitando e tocando, mais o tempo do bot. O resumo sai no terminal; o relatório completo, com as conversas que terminaram diferente do esperado, vai para `relatorios/` (fora do git).
+
+```bash
+npm run simulate -- --pedidos 300 --semente 7   # a mesma semente repete a rodada
+npm run simulate -- --groq --pedidos 20         # texto vai ao Groq e mede a precisão da extração
+```
+
+Sem `--groq`, o LLM é roteirizado: cada frase do cliente vem com a extração que um modelo correto daria, então a rodada é grátis e reproduzível. Com `--groq`, só a chave do Groq sai do `.env`; banco e RevGás continuam simulados. Outras opções: `--saida <arquivo.md>`, `--latencia-api <ms>` (padrão 300 por requisição) e `--latencia-llm <ms>` (padrão 800 por chamada, só sem `--groq`).
 
 ## Segurança
 
