@@ -16,6 +16,9 @@ import { WhatsappModule } from './whatsapp/whatsapp.module.js';
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
+      // Testes não leem o .env local: sem isso, o e2e gravaria no banco real
+      // (DATABASE_URL) e gastaria cota do Groq. Igual ao CI, que não tem .env.
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
       validate: validateEnv,
     }),
     DatabaseModule,
