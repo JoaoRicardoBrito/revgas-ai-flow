@@ -300,6 +300,40 @@ button:disabled {
   border-color: var(--ink);
   box-shadow: 0 0 0 1px var(--ink);
 }
+.locate {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  border: 1.5px solid var(--ink-2);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  transition:
+    border-color 150ms var(--ease),
+    background-color 150ms var(--ease);
+}
+.locate:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+.locate:focus-visible {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.locate:disabled {
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+.locate svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
 .send {
   display: grid;
   place-items: center;

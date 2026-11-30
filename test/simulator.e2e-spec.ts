@@ -48,6 +48,35 @@ describe('simulador de chat (e2e, issue #16)', () => {
     expect(sold.step).toBe('sale_created');
   });
 
+  it('aceita localização, como a do WhatsApp', async () => {
+    const phone = '5586977770000';
+    await post({ phone, messageId: randomUUID(), text: 'oi' }).expect(200);
+    const response = await post({
+      phone,
+      messageId: randomUUID(),
+      location: { latitude: -5.0892, longitude: -42.8016 },
+    }).expect(200);
+    const result: HandleResult = response.body;
+    expect(result.replies.map((r) => r.text).join('\n')).toMatch(
+      /Recebi sua localização/,
+    );
+  });
+
+  it('recusa localização junto com texto ou fora do intervalo', async () => {
+    const phone = SEED.recurringCustomer.phone;
+    await post({
+      phone,
+      messageId: randomUUID(),
+      text: 'oi',
+      location: { latitude: -5, longitude: -42 },
+    }).expect(400);
+    await post({
+      phone,
+      messageId: randomUUID(),
+      location: { latitude: 120, longitude: -42 },
+    }).expect(400);
+  });
+
   it('recusa telefone inválido ou mensagem sem conteúdo', async () => {
     await post({ phone: 'abc', messageId: randomUUID(), text: 'oi' }).expect(
       400,

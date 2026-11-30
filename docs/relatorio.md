@@ -195,14 +195,13 @@ A simulação encontrou respostas ruins que os testes de unidade não pegavam. A
 - Conversa completa para cliente recorrente e novo, com alteração, cancelamento, troco, falta de estoque, pagamento recusado e atendente.
 - Respostas para perguntas de prazo, modelos e preço no meio do pedido, e pedido de localização para quem não sabe o endereço.
 - Integração com a API da RevGás (leitura real testada; vendas na revenda de teste).
-- Simulador de chat com cronômetro, painel de tempo e Pix de demonstração.
+- Simulador de chat com cronômetro, painel de tempo, Pix de demonstração e botão para mandar localização.
 - Painel do atendente, canal WhatsApp opcional, métricas por pedido.
 - Simulação em lote com relatório.
 - Mais de 500 testes automatizados e CI com lint, tipos, testes e verificação de segredos.
 
 **Falta:**
 
-- Botão de localização no simulador web (hoje só o WhatsApp manda localização).
 - Mostrar o pagamento recusado na demonstração ao vivo (hoje só aparece na simulação em lote).
 - Rotina de exclusão automática de conversas antigas.
 - Piloto com clientes reais para medir o tempo de verdade.

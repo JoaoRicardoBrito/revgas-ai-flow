@@ -26,8 +26,20 @@ const messageSchema = z
     messageId: z.uuid(),
     text: z.string().trim().min(1).max(1000).optional(),
     buttonId: z.string().min(1).max(200).optional(),
+    /** Localização compartilhada, como a do WhatsApp. */
+    location: z
+      .object({
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+      })
+      .optional(),
   })
-  .refine((m) => (m.text === undefined) !== (m.buttonId === undefined));
+  // Exatamente um: texto, toque ou localização.
+  .refine(
+    (m) =>
+      [m.text, m.buttonId, m.location].filter((v) => v !== undefined).length ===
+      1,
+  );
 
 export interface Profile {
   label: string;
@@ -67,7 +79,7 @@ export class SimulatorController {
   async send(@Body() body: unknown): Promise<HandleResult> {
     const parsed = messageSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException('Mensagem inválida');
-    const { phone, messageId, text, buttonId } = parsed.data;
+    const { phone, messageId, text, buttonId, location } = parsed.data;
     return this.service.handleIncoming({
       channel: 'simulator',
       contact: phone,
@@ -75,6 +87,7 @@ export class SimulatorController {
       at: new Date(),
       text,
       buttonId,
+      location,
     });
   }
 }

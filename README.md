@@ -41,7 +41,7 @@ Com `REVGAS_USE_MOCK=true` (padrão) nada é enviado à API real da RevGás. Sem
 npm run demo   # compila e sobe; abra http://localhost:3000/chat/
 ```
 
-A tela usa o mesmo núcleo de conversa do canal WhatsApp. Escolha o cliente simulado (recorrente, sem pedidos ou novo). Sem `GROQ_API_KEY`, só os botões são entendidos; para escrever livremente, use uma chave do plano gratuito da Groq. O simulador só responde na própria máquina, e com a RevGás simulada.
+A tela usa o mesmo núcleo de conversa do canal WhatsApp. Escolha o cliente simulado (recorrente, sem pedidos ou novo). Sem `GROQ_API_KEY`, só os botões são entendidos; para escrever livremente, use uma chave do plano gratuito da Groq. O botão de alfinete, ao lado do campo, manda uma localização de demonstração (centro de Teresina), como o cliente faria pelo WhatsApp. O simulador só responde na própria máquina, e com a RevGás simulada.
 
 Para testar contra a API real, só na revenda de teste:
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Outgoing, Reply } from './api';
+import { demoLocation, type Outgoing, type Reply } from './api';
 import { OrderTicket } from './OrderTicket';
 import { parsePix } from './pix';
 import { PixCard } from './PixCard';
@@ -82,6 +82,21 @@ export function Chat({
       </div>
 
       <form className="composer" onSubmit={submit}>
+        <button
+          type="button"
+          className="locate"
+          aria-label="Enviar localização"
+          title="Enviar localização (ponto de demonstração em Teresina)"
+          disabled={busy || !ready}
+          onClick={() =>
+            onSend({ location: demoLocation() }, '📍 Localização enviada')
+          }
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z" />
+            <circle cx="12" cy="9.8" r="2.3" />
+          </svg>
+        </button>
         <input
           aria-label="Mensagem"
           placeholder="Escreva como o cliente…"

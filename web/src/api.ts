@@ -22,7 +22,25 @@ export interface Answer {
   silenced: boolean;
 }
 
-export type Outgoing = { text: string } | { buttonId: string };
+export interface Point {
+  latitude: number;
+  longitude: number;
+}
+
+export type Outgoing =
+  { text: string } | { buttonId: string } | { location: Point };
+
+/**
+ * Ponto de demonstração no centro de Teresina, com uma pequena variação
+ * para cada envio não cair exatamente no mesmo lugar.
+ */
+export function demoLocation(): Point {
+  return { latitude: -5.0892 + jitter(), longitude: -42.8016 + jitter() };
+}
+
+function jitter(): number {
+  return (Math.random() - 0.5) * 0.02;
+}
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(path, init);
