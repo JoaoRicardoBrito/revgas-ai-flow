@@ -4,6 +4,7 @@ import {
   canceledBeforeSale,
   loadOffer,
   misunderstood,
+  noLastOrderNotice,
   outsideCoverage,
   type StepHandler,
 } from './handler.js';
@@ -25,6 +26,14 @@ export const collectingHandler: StepHandler = async (state, signal, ctx) => {
   const progressed =
     JSON.stringify(applied.draft) !== JSON.stringify(state.draft);
 
+  if (
+    !progressed &&
+    applied.notices.length === 0 &&
+    signal.intent === 'repeat_last'
+  ) {
+    // Pediu "o mesmo de sempre" no meio da coleta e não há o que repetir.
+    return advance(applied.draft, offer, [noLastOrderNotice(applied.draft)]);
+  }
   if (!progressed && applied.notices.length === 0) {
     const field = missingField(state.draft) ?? 'product';
     return misunderstood(state, askFor(field, state.draft, offer));
