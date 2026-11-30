@@ -104,8 +104,14 @@ class SessionExpirer implements OnModuleInit, OnModuleDestroy {
           duplicateWindowMinutes: config.get('DUPLICATE_ORDER_WINDOW_MINUTES', {
             infer: true,
           }),
-          // Pix fictício só com a RevGás simulada.
-          pixDemo: config.get('REVGAS_USE_MOCK', { infer: true }),
+          // Pix fictício: com a RevGás simulada, em todo canal; com a API
+          // real (revenda de teste), só no simulador. Cliente real do
+          // WhatsApp nunca recebe código de demonstração.
+          pixDemo: config.get('REVGAS_USE_MOCK', { infer: true })
+            ? true
+            : config.get('SIMULATOR_REAL_API', { infer: true })
+              ? 'simulator'
+              : false,
           // Prazo é regra da revenda: no modo real, só se configurado.
           deliveryEstimate:
             config.get('DELIVERY_ESTIMATE', { infer: true }) ??

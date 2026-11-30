@@ -70,8 +70,11 @@ export interface ConversationServiceOptions {
   ttlMs: number;
   /** A nota fiscal exige CPF de cliente novo. Padrão: não. */
   cpfRequired?: boolean;
-  /** Pix fictício depois da venda (só modo mock). */
-  pixDemo?: boolean;
+  /**
+   * Pix fictício depois da venda: `true` em todo canal (RevGás simulada),
+   * `'simulator'` só no simulador (API real na revenda de teste).
+   */
+  pixDemo?: boolean | 'simulator';
   /** Área de entrega da revenda. */
   coverage?: Coverage;
   /** Janela do pedido idêntico, em minutos. Padrão 10; 0 desliga. */
@@ -251,7 +254,10 @@ export class ConversationService {
         now: at,
         settings: {
           cpfRequired: this.options.cpfRequired ?? false,
-          pixDemo: this.options.pixDemo ?? false,
+          pixDemo:
+            this.options.pixDemo === true ||
+            (this.options.pixDemo === 'simulator' &&
+              conversation.channel === 'simulator'),
           coverage: this.options.coverage,
           businessHours: this.options.businessHours,
           duplicateWindowMinutes: this.options.duplicateWindowMinutes,

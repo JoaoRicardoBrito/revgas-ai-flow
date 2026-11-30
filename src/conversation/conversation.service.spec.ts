@@ -79,6 +79,7 @@ function setup(
     cpfRequired?: boolean;
     fakeClock?: Date;
     geocoder?: ReverseGeocoder;
+    pixDemo?: boolean | 'simulator';
   } = {},
 ) {
   const fakeClock = options.fakeClock;
@@ -120,6 +121,7 @@ function setup(
       // Turno instantâneo, para os horários esperados serem exatos.
       clock: () => 0,
       ...(options.geocoder ? { geocoder: options.geocoder } : {}),
+      ...(options.pixDemo !== undefined ? { pixDemo: options.pixDemo } : {}),
     },
   );
   let seq = 0;
@@ -507,6 +509,50 @@ describe('ConversationService: localização (issue #11)', () => {
     ).result;
     expect(located.replies.map((r) => r.text).join('\n')).toMatch(
       /Recebi sua localização\.\n.*rua, o número e o bairro/,
+    );
+  });
+});
+
+/** Pix de demonstração: pedido recorrente de dois toques num canal. */
+const PIX = /Pix copia e cola \(DEMONSTRAÇÃO/;
+
+async function orderWithPix(
+  service: ConversationService,
+  channel: 'simulator' | 'whatsapp',
+  contact: string,
+) {
+  const message = (n: number, buttonId: string) => ({
+    channel,
+    contact,
+    externalId: `${channel}-${contact}-${n}`,
+    at: at(n),
+    buttonId,
+  });
+  await service.handleIncoming(message(0, 'repeat'));
+  const sold = await service.handleIncoming(message(5, 'confirm'));
+  expect(sold.step).toBe('sale_created');
+  return sold.replies.map((r) => r.text).join('\n');
+}
+
+describe('Pix de demonstração por canal', () => {
+  it('API real na revenda de teste: Pix no simulador, nunca no WhatsApp', async () => {
+    const simulator = setup({ pixDemo: 'simulator' }).service;
+    expect(await orderWithPix(simulator, 'simulator', RECURRING)).toMatch(PIX);
+    const whatsapp = setup({ pixDemo: 'simulator' }).service;
+    expect(await orderWithPix(whatsapp, 'whatsapp', RECURRING)).not.toMatch(
+      PIX,
+    );
+  });
+
+  it('RevGás simulada: Pix em todo canal', async () => {
+    const { service } = setup({ pixDemo: true });
+    expect(await orderWithPix(service, 'whatsapp', RECURRING)).toMatch(PIX);
+  });
+
+  it('API real fora da revenda de teste: sem Pix', async () => {
+    const { service } = setup({ pixDemo: false });
+    expect(await orderWithPix(service, 'simulator', RECURRING)).not.toMatch(
+      PIX,
     );
   });
 });
