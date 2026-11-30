@@ -29,6 +29,14 @@ export const PAYMENT_TYPE_CODES = [
 export type PaymentTypeCode = (typeof PAYMENT_TYPE_CODES)[number];
 
 /**
+ * A API real tem códigos fora da documentação (ex.: `GAS_DO_POVO`, visto em
+ * 2026-11-29). O bot só oferece os que conhece.
+ */
+export function isPaymentTypeCode(code: string): code is PaymentTypeCode {
+  return (PAYMENT_TYPE_CODES as readonly string[]).includes(code);
+}
+
+/**
  * Status de venda como a API devolve. O significado de cada um ainda não
  * está documentado (pergunta 3 da issue #1); só `OPEN` (criada) e `CANCEL`
  * (cancelada) são usados com segurança.

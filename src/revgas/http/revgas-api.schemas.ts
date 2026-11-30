@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PAYMENT_TYPE_CODES, SALE_STATUSES } from '../revgas.types.js';
+import { SALE_STATUSES } from '../revgas.types.js';
 
 /*
  * Formato das respostas da API da RevGás, só com os campos que usamos.
@@ -21,7 +21,11 @@ export const paginationSchema = z.object({
 
 export const pageOf = <T extends z.ZodType>(item: T) =>
   z.object({
-    data: z.array(item),
+    // A API real omite `data` quando a lista é vazia (2026-11-29).
+    data: z
+      .array(item)
+      .nullish()
+      .transform((items) => items ?? []),
     pagination: paginationSchema.nullish(),
   });
 
@@ -55,7 +59,8 @@ export const productDto = z.object({
 
 export const paymentTypeDto = z.object({
   id: z.number(),
-  payment_type: z.enum(PAYMENT_TYPE_CODES),
+  // Texto livre: um código novo não pode derrubar a lista inteira.
+  payment_type: z.string(),
   payment_type_description: text,
   status: text,
 });
@@ -96,7 +101,8 @@ export const saleDto = z.object({
     )
     .nullish(),
   payments: z
-    .array(z.object({ type: z.enum(PAYMENT_TYPE_CODES), value: money }))
+    // Texto livre, como em `paymentTypeDto`: o client descarta o desconhecido.
+    .array(z.object({ type: z.string(), value: money }))
     .nullish(),
 });
 export type SaleDto = z.infer<typeof saleDto>;
