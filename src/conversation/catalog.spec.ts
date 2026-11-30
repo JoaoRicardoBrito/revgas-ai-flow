@@ -3,7 +3,9 @@ import { SEED } from '../revgas/fake/seed.js';
 import {
   Catalog,
   DEMO_PRICES_BY_KG,
+  findBySize,
   findRelative,
+  offered,
   parsePriceList,
   sellable,
   type CatalogProduct,
@@ -219,5 +221,32 @@ describe('peso do gás pela descrição', () => {
     ['KIT REGULADOR DE PRESSÃO', null],
   ])('%s → %s', (description, kg) => {
     expect(sizeKgOf(description)).toBe(kg);
+  });
+});
+
+describe('uma opção por peso', () => {
+  // Como na revenda de teste: várias versões do 13 kg, com estoques diferentes.
+  const catalog = [
+    product(10, 13, 38),
+    product(11, 13, 897),
+    product(12, 13, 0),
+    product(13, 13, 897),
+    product(20, 20, 3),
+  ];
+
+  it('oferece o de maior estoque de cada peso; empate fica com o menor ID', () => {
+    expect(offered(catalog).map((p) => p.id)).toEqual([11, 20]);
+  });
+
+  it('"quero um 13" pega o de maior estoque', () => {
+    expect(findBySize(catalog, 13)?.id).toBe(11);
+  });
+
+  it('"um maior" que uma versão qualquer do 13 vai para o 20', () => {
+    expect(findRelative(catalog, 10, 'bigger').product?.id).toBe(20);
+  });
+
+  it('a versão que o cliente comprou continua à venda', () => {
+    expect(sellable(catalog).map((p) => p.id)).toContain(10);
   });
 });
