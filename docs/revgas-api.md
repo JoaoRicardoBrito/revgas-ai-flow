@@ -62,6 +62,7 @@ Diferenças entre a documentação e o que a produção responde. O fake reprodu
 | O estado é gravado por extenso (`Piauí`), não como sigla | Usamos o valor que a revenda tem no cadastro dela |
 | `POST /sales` sem cidade e estado: **400** `Delivery address not provided` | A venda também recebe a cidade e o estado da revenda. Se a RevGás recusar a venda duas vezes seguidas, o bot passa para o atendente |
 | `POST /customers` com nome e endereço iguais a um cadastro existente: **422** (`personNameAddressNull`) | Ainda não tratado: vira falha da RevGás e, na segunda, atendente |
+| `observation` da venda vazia (`""`): **422** `tamanho deve ser entre 1 e 255` | Sem troco, vai "Pedido feito pelo atendente virtual"; o texto é cortado em 255 |
 | `PUT /sales/{id}/cancel` responde **204 sem corpo** | Depois do cancelamento, `GET /sales/{id}` traz a venda |
 
 ## O que o fake supõe

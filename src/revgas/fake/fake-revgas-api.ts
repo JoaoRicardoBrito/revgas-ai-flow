@@ -494,6 +494,8 @@ export class FakeRevgasApi {
   }
 
   private createSale({ body }: RequestContext): Response {
+    const observationError = validateObservation(body.observation);
+    if (observationError) return validation([observationError]);
     const result = this.buildSaleItems(body);
     if ('error' in result) return result.error;
 
@@ -545,6 +547,8 @@ export class FakeRevgasApi {
   private updateSale({ params, body }: RequestContext): Response {
     const sale = this.sales.find((s) => s.id === Number(params[0]));
     if (!sale) return notFound();
+    const observationError = validateObservation(body.observation);
+    if (observationError) return validation([observationError]);
     // SUPOSIÇÃO (pergunta 1 da #1): só altera antes de confirmar/conferir.
     if (!['OPEN', 'ACTIVE', 'WARNING'].includes(sale.status)) {
       return json(400, {
@@ -814,6 +818,18 @@ const FAKE_ESTABLISHMENT = {
   state_federation: 'Piauí',
   status: 'T',
 };
+
+/**
+ * Visto na API real (2026-11-30): a observação da venda, quando vem, tem de
+ * 1 a 255 caracteres; vazia é recusada com 422.
+ */
+function validateObservation(value: unknown): FieldError | null {
+  if (value === undefined || value === null) return null;
+  const length = typeof value === 'string' ? value.length : 0;
+  return length >= 1 && length <= 255
+    ? null
+    : { field: 'observation', message: 'tamanho deve ser entre 1 e 255' };
+}
 
 function validateCustomer(body: Record<string, unknown>): FieldError[] {
   const errors: FieldError[] = [];

@@ -58,6 +58,8 @@ interface Place {
 type Query = Record<string, string | number | boolean | undefined>;
 
 const PAGE_SIZE_MAX = 100;
+/** Vai na venda quando não há outra observação: a revenda sabe a origem. */
+export const DEFAULT_OBSERVATION = 'Pedido feito pelo atendente virtual';
 const MAX_PAGES = 50;
 /** A API recusa intervalos acima de 366 dias; ficamos em 365. */
 const SALES_LOOKBACK_DAYS = 365;
@@ -291,7 +293,11 @@ export class HttpRevgasClient implements RevgasClient {
       customer_id: input.customerId,
       establishment_id: this.options.establishmentId,
       ...addressToSaleFields(input.address),
-      observation: input.observation ?? '',
+      // A API recusa observação vazia (1 a 255 caracteres).
+      observation: (input.observation?.trim() || DEFAULT_OBSERVATION).slice(
+        0,
+        255,
+      ),
       products: input.items.map((item) => ({
         product_id: item.productId,
         quantity: item.quantity,

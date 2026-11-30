@@ -10,6 +10,7 @@ import {
 import { SEED } from '../fake/seed.js';
 import { readContract, writeContract } from '../revgas-client.contract.js';
 import {
+  DEFAULT_OBSERVATION,
   HttpRevgasClient,
   normalizePhone,
   type HttpRevgasClientOptions,
@@ -425,5 +426,43 @@ describe('HttpRevgasClient: cidade e estado (API real, 2026-11-30)', () => {
       address: { ...address, city: 'Timon', state: 'Maranhão' },
     });
     expect(fake.requests.some((r) => r.path === '/establishments')).toBe(false);
+  });
+});
+
+describe('HttpRevgasClient: observação da venda (API real, 2026-11-30)', () => {
+  it('o fake recusa observação vazia, como a API real', async () => {
+    const { fake } = setup();
+    const response = await fake.fetch(`${FAKE_BASE_URL}/sales`, {
+      method: 'POST',
+      headers: { Authorization: FAKE_API_KEY },
+      body: JSON.stringify({
+        customer_id: SEED.recurringCustomer.id,
+        establishment_id: FAKE_ESTABLISHMENT_ID,
+        observation: '',
+        products: [{ product_id: SEED.products.p13, quantity: 1, value: 120 }],
+        payments: [{ payment_type: 'PIX', value: 120 }],
+      }),
+    });
+    expect(response.status).toBe(422);
+  });
+
+  it('sem observação, a venda vai com a padrão e é criada', async () => {
+    const { fake, client } = setup();
+    await expect(client.createSale(sale)).resolves.toMatchObject({
+      observation: DEFAULT_OBSERVATION,
+    });
+    const post = fake.requests.find(
+      (r) => r.method === 'POST' && r.path === '/sales',
+    );
+    expect(post?.body).toMatchObject({ observation: DEFAULT_OBSERVATION });
+  });
+
+  it('observação longa é cortada em 255 caracteres', async () => {
+    const { client } = setup();
+    const created = await client.createSale({
+      ...sale,
+      observation: 'x'.repeat(300),
+    });
+    expect(created.observation).toHaveLength(255);
   });
 });
