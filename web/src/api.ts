@@ -82,6 +82,20 @@ export async function sendMessage(
   return answer;
 }
 
+export type Scenario = 'out_of_stock' | 'payment_declined' | 'normal';
+
+function postJson(path: string, body: object): Promise<Response> {
+  return request(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function setScenario(scenario: Scenario): Promise<void> {
+  await postJson('/simulator/scenario', { scenario });
+}
+
 /** Resposta de `GET /metrics` (issue #15). */
 export interface OrderTiming {
   conversationId: string;

@@ -40,6 +40,38 @@ describe('simulador de chat (e2e, issue #16)', () => {
     return result;
   };
 
+  const control = (path: string, body: object) =>
+    request(app.getHttpServer())
+      .post(`/simulator/${path}`)
+      .set('Host', 'localhost')
+      .send(body);
+
+  it('prepara os casos do roteiro e reinicia o atendimento', async () => {
+    const phone = SEED.recurringCustomer.phone;
+    const restart = () => control('reset', { phone }).expect(200);
+    const scenario = (name: string) =>
+      control('scenario', { scenario: name }).expect(204);
+
+    await scenario('out_of_stock');
+    const empty = await tap('repeat');
+    expect(JSON.stringify(empty.replies)).toContain('em falta');
+
+    await scenario('normal');
+    await restart();
+    await scenario('payment_declined');
+    await tap('repeat');
+    const declined = await tap('confirm');
+    expect(JSON.stringify(declined.replies)).toContain('não foi aceito');
+
+    expect((await tap('human')).step).toBe('closed');
+    expect((await tap('repeat')).replies).toEqual([]);
+    await restart();
+    expect((await tap('repeat')).step).toBe('confirming');
+
+    await restart();
+    await control('scenario', { scenario: 'outro' }).expect(400);
+  });
+
   it('cliente recorrente pede com botões, sem LLM nem conta paga', async () => {
     const offer = await tap('repeat');
     expect(offer.replies.length).toBeGreaterThan(0);

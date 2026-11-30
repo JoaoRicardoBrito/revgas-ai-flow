@@ -153,6 +153,6 @@ class SessionExpirer implements OnModuleInit, OnModuleDestroy {
     },
     SessionExpirer,
   ],
-  exports: [ConversationService],
+  exports: [ConversationService, Catalog],
 })
 export class ConversationModule {}
