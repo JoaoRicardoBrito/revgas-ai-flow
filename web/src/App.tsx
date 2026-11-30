@@ -8,6 +8,7 @@ import {
   type Profile,
   type Reply,
 } from './api';
+import { Flame, Wordmark } from './Brand';
 import { History, Stopwatch } from './TimePanel';
 import { onAnswer, onSend, type OrderTimer } from './timing';
 
@@ -113,27 +114,38 @@ export function App() {
     <div className="layout">
       <main>
         <header>
-          <h1>Simulador de chat</h1>
-          <label>
-            Cliente simulado
-            <select
-              value={phone}
-              disabled={busy}
-              onChange={(e) => setPhone(e.target.value)}
-            >
-              {profiles.map((p) => (
-                <option key={p.phone} value={p.phone}>
-                  {p.label} · {p.phone}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Stopwatch
-            key={phone}
-            timer={timer}
-            order={order}
-            baselineMs={metrics?.baselineMs}
-          />
+          <div className="brand">
+            <Wordmark />
+            <h1>Simulador de chat</h1>
+          </div>
+          <div className="contact">
+            <span className="avatar">
+              <Flame size={22} />
+            </span>
+            <strong>Revenda Demonstração</strong>
+          </div>
+          <div className="controls">
+            <label>
+              Cliente simulado
+              <select
+                value={phone}
+                disabled={busy}
+                onChange={(e) => setPhone(e.target.value)}
+              >
+                {profiles.map((p) => (
+                  <option key={p.phone} value={p.phone}>
+                    {p.label} · {p.phone}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Stopwatch
+              key={phone}
+              timer={timer}
+              order={order}
+              baselineMs={metrics?.baselineMs}
+            />
+          </div>
         </header>
 
         <section aria-live="polite">

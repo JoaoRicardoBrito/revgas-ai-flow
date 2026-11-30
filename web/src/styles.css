@@ -1,33 +1,141 @@
+/*
+ * Identidade da RevGás (https://revgas.com/, análise de 2026-11-28).
+ * Todas as cores vêm de tokens; nenhuma cor solta nas regras abaixo.
+ */
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  --accent: #0e7a4a;
+  font-family: Rubik, system-ui, sans-serif;
+
+  /* Marca */
+  --brand-orange: #fc692b;
+  --brand-flame: #ee4323;
+  --brand-ink: #43525a; /* chumbo: "REV" no logo */
+
+  /* Tema claro */
+  --page: #f0f2f5;
+  --surface: #fff;
+  --chat-bg: #efeae2;
+  --bubble-bot: #fff;
+  --bubble-customer: #d9fdd3;
+  --text: #212121;
+  --text-muted: #565656;
+  --accent-text: #c2410c; /* laranja escuro: texto laranja sobre claro */
+  --on-orange: #212121; /* texto sobre preenchimento laranja */
+  --header-bg: var(--brand-ink);
+  --on-header: #fff;
+  --avatar-bg: #fff;
+  --border: #c3c9cc;
+  --track: #dfe3e5;
+  --wordmark-rev: var(--brand-ink);
+  --wordmark-gas: #c2410c;
+  --stage-llm: #7c4dbd;
+  --stage-revgas: #a84a08;
+  --stage-rest: #5f6e82;
 }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b141a;
+    --surface: #202c33;
+    --chat-bg: #0b141a;
+    --bubble-bot: #202c33;
+    --bubble-customer: #005c4b;
+    --text: #e9edef;
+    --text-muted: #aebac1;
+    --accent-text: #ff9a6c;
+    --header-bg: #2a363c;
+    --border: #3b4a52;
+    --track: #2d3a41;
+    --wordmark-rev: #cfd8dc;
+    --wordmark-gas: var(--brand-orange);
+    --stage-llm: #b394e6;
+    --stage-revgas: #f0a35a;
+    --stage-rest: #93a4ba;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
+  background: var(--page);
+  color: var(--text);
 }
+:focus-visible {
+  outline: 3px solid var(--brand-orange);
+  outline-offset: 2px;
+}
+
+/* Marca em texto */
+.wordmark {
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+.wordmark .rev {
+  color: var(--wordmark-rev);
+}
+.wordmark .gas {
+  color: var(--wordmark-gas);
+}
+
 main {
   display: flex;
   flex-direction: column;
   max-width: 34rem;
   height: 100dvh;
   margin: 0 auto;
+  background: var(--surface);
 }
-header,
-form {
-  padding: 0.75rem;
+
+/* Cabeçalho: marca, contato e controles da demonstração */
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem 0.4rem;
+}
+.brand .wordmark {
+  font-size: 1.15rem;
 }
 h1 {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.contact {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--header-bg);
+  color: var(--on-header);
+}
+.contact strong {
+  font-weight: 600;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--avatar-bg);
+  color: var(--brand-flame);
+}
+.controls {
+  padding: 0.6rem 0.75rem;
 }
 label {
   display: grid;
   gap: 0.25rem;
   font-size: 0.85rem;
+  color: var(--text-muted);
 }
 select,
 input,
@@ -35,8 +143,15 @@ button {
   font: inherit;
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, CanvasText 25%, Canvas);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
 }
+select {
+  accent-color: var(--brand-orange);
+}
+
+/* Conversa, estilo WhatsApp */
 section {
   flex: 1;
   overflow-y: auto;
@@ -44,6 +159,7 @@ section {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  background: var(--chat-bg);
 }
 section > div {
   display: flex;
@@ -57,54 +173,96 @@ section > div.customer {
 section p {
   margin: 0;
   max-width: 85%;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.75rem;
-  background: color-mix(in srgb, CanvasText 8%, Canvas);
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.2rem 0.75rem 0.75rem 0.75rem;
+  background: var(--bubble-bot);
+  color: var(--text);
+  box-shadow: 0 1px 0.5px color-mix(in srgb, CanvasText 15%, transparent);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 section > div.customer p {
-  background: var(--accent);
-  color: white;
+  border-radius: 0.75rem 0.2rem 0.75rem 0.75rem;
+  background: var(--bubble-customer);
 }
 section > p.system,
 section > div.system p {
   align-self: center;
   background: none;
+  box-shadow: none;
   font-size: 0.85rem;
-  opacity: 0.75;
+  color: var(--text-muted);
 }
+
+/* Opções do bot: pílulas; lista com mais de 3 opções */
 .options {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
 }
-.options.list {
-  flex-direction: column;
-}
 .options button {
-  border-color: var(--accent);
-  background: Canvas;
-  color: CanvasText;
+  border-radius: 9999px;
+  border: 1px solid var(--accent-text);
+  background: var(--bubble-bot);
+  color: var(--accent-text);
+  font-weight: 500;
   cursor: pointer;
 }
+.options button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand-orange) 10%, var(--bubble-bot));
+}
+.options.list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+  width: min(85%, 18rem);
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--bubble-bot);
+  box-shadow: 0 1px 0.5px color-mix(in srgb, CanvasText 15%, transparent);
+}
+.options.list button {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.options.list button:first-child {
+  border-top: 0;
+}
+
+/* Campo de mensagem */
 form {
   display: flex;
   gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 input {
   flex: 1;
   min-width: 0;
+  border-radius: 9999px;
 }
 form button {
-  background: var(--accent);
-  color: white;
+  border-radius: 9999px;
+  border-color: var(--brand-orange);
+  background: var(--brand-orange);
+  color: var(--on-orange);
+  font-weight: 600;
+  cursor: pointer;
+}
+form button:hover:not(:disabled) {
+  /* Clareia: o texto escuro mantém o contraste AA no laranja de hover */
+  filter: brightness(1.08);
 }
 button:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
+/* Painel de tempo */
 .layout {
   display: flex;
   flex-wrap: wrap;
@@ -124,11 +282,13 @@ aside {
 h2 {
   margin: 0 0 0.75rem;
   font-size: 1.1rem;
+  font-weight: 700;
 }
 h3 {
   font-size: 0.95rem;
+  font-weight: 600;
 }
-header p.stopwatch {
+.controls p.stopwatch {
   display: flex;
   align-items: baseline;
   gap: 0.75rem;
@@ -137,6 +297,7 @@ header p.stopwatch {
 }
 .stopwatch strong {
   font-size: 1.6rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -156,20 +317,20 @@ ol {
   display: flex;
   height: 0.6rem;
   overflow: hidden;
-  border-radius: 0.3rem;
-  background: color-mix(in srgb, CanvasText 8%, Canvas);
+  border-radius: 9999px;
+  background: var(--track);
 }
 .fill {
-  background: var(--accent);
+  background: var(--brand-orange);
 }
 .llm {
-  --stage: #8a5cd1;
+  --stage: var(--stage-llm);
 }
 .revgas {
-  --stage: #d9822b;
+  --stage: var(--stage-revgas);
 }
 .rest {
-  --stage: #6b7a8f;
+  --stage: var(--stage-rest);
 }
 .fill.llm,
 .fill.revgas,
